@@ -1,6 +1,6 @@
 # EventBook
 
-EventBook is a full-stack event ticket booking application. Phase 1 established the project foundations, Phase 2 added the MongoDB data layer, and **Phase 3 adds authentication and authorization**. Event management and booking APIs are reserved for later phases.
+EventBook is a full-stack event ticket booking application. Phase 1 established the project foundations, Phase 2 added the MongoDB data layer, Phase 3 added authentication and authorization, and **Phase 4 adds the Event Management API**. Booking and search/filtering features are reserved for later phases.
 
 ## Technology stack
 
@@ -83,19 +83,19 @@ eventbook/
 │   │   ├── config/
 │   │   │   ├── database.js
 │   │   │   └── env.js
-│   │   ├── controllers/     # auth.controller.js
-│   │   ├── services/        # auth.service.js
+│   │   ├── controllers/     # auth.controller.js, event.controller.js
+│   │   ├── services/        # auth.service.js, event.service.js
 │   │   ├── models/           # user.model.js, event.model.js, booking.model.js
-│   │   ├── routes/          # auth.routes.js
+│   │   ├── routes/          # auth.routes.js, event.routes.js
 │   │   ├── middleware/      # authenticate.js, require-admin.js
-│   │   ├── validators/      # auth.validator.js
+│   │   ├── validators/      # auth.validator.js, event.validator.js
 │   │   ├── utils/            # auth-token.js, password.js, schema-validators.js
 │   │   ├── app.js
 │   │   └── server.js
 │   ├── tests/
 │   │   ├── unit/
 │   │   ├── helpers/         # mongo-server.js
-│   │   ├── integration/     # auth.test.js, health.test.js, database.test.js, models.test.js
+│   │   ├── integration/     # auth.test.js, events.test.js, health.test.js, database.test.js, models.test.js
 │   │   └── global-setup.js
 │   ├── .env.example
 │   └── package.json
@@ -112,7 +112,7 @@ eventbook/
 
 ## Database design
 
-The `User`, `Event`, and `Booking` schemas live in `server/src/models`. They use Mongoose timestamps and schema validation. User email and event code have unique indexes; event date, category, venue, and booking user, event, status, and date have lookup indexes. Event `createdBy` and booking `user`/`event` fields reference their respective Mongoose models. MongoDB connection settings are read from `MONGODB_URI`; startup fails explicitly if the URI is absent or MongoDB cannot be reached.
+The `User`, `Event`, and `Booking` schemas live in `server/src/models`. They use Mongoose timestamps and schema validation. User email and event code have unique indexes; event date, category, venue, archive status, and booking user, event, status, and date have lookup indexes. Event `createdBy` and booking `user`/`event` fields reference their respective Mongoose models. Events include `isArchived` (default `false`) and optional `archivedAt`. MongoDB connection settings are read from `MONGODB_URI`; startup fails explicitly if the URI is absent or MongoDB cannot be reached.
 
 ## Authentication
 
@@ -121,6 +121,19 @@ The `User`, `Event`, and `Booking` schemas live in `server/src/models`. They use
 - `GET /api/auth/me` requires a Bearer token and returns the current database-verified user.
 
 The password field is excluded from normal Mongoose queries. Passwords are checked against the stored hash during login, and API responses never include the hash.
+
+## Event management API
+
+| Method and route | Access | Behavior |
+| --- | --- | --- |
+| `POST /api/events` | Admin | Creates an event; initializes `availableSeats` from `totalSeats` and sets `createdBy` from the authenticated user. |
+| `GET /api/events` | Public | Lists non-archived events, ordered by date, with `page` and `limit` pagination (defaults: 1 and 20; maximum limit: 100). |
+| `GET /api/events/:id` | Public | Returns a non-archived event by MongoDB ID. |
+| `PUT /api/events/:id` | Admin | Updates descriptive details, venue, category, date, and price. Event code and seat counts are immutable through this endpoint. |
+| `DELETE /api/events/:id` | Admin | Archives the event; it does not permanently delete event or booking records. Repeated archival is safe. |
+| `POST /api/events/:id/add-seats` | Admin | Atomically increases total and available seats by a positive integer quantity. |
+
+Creation and updates require future event dates and integer prices in paise. Seat counts must be safe positive integers. Archived events are excluded from public listing/details and cannot be updated or have seats added. Archival is the consistent deletion policy for all events, preserving any booking history.
 
 ### Provisioning an admin
 
@@ -137,7 +150,7 @@ Confirm the operation matched the intended account. Use a restricted operator cr
 
 All monetary fields (`Event.price`, `Booking.totalPrice`, and `Booking.priceSnapshot`) are stored as integer **paise**. For example, ₹2,500.00 is stored as `250000`. This keeps the representation consistent and avoids fractional monetary values.
 
-Phase 3 does not implement event APIs, booking workflows, or cancellation logic. No transaction support is assumed; any future transaction-based features must use a MongoDB replica set or another transaction-capable deployment.
+Phase 4 does not implement event search/filtering, booking workflows, or cancellation logic. No transaction support is assumed; any future transaction-based features must use a MongoDB replica set or another transaction-capable deployment.
 
 ## Health endpoint
 
@@ -150,4 +163,4 @@ The API health check is available at `GET http://localhost:5000/api/health` and 
 }
 ```
 
-Phase 3 adds registration, login, JWT authentication, and admin authorization middleware. Event management APIs, booking, cancellation, and admin event-management routes are intentionally deferred to later phases.
+Phase 4 includes registration, login, JWT authentication, admin authorization middleware, and event management endpoints. Event search/filtering, booking, cancellation, and admin user management remain deferred to later phases.
