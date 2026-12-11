@@ -1,11 +1,11 @@
 # EventBook
 
-EventBook is a full-stack event ticket booking application. Phase 1 established the project foundations; **Phase 2 adds the MongoDB data layer**. Product APIs and user-facing booking features are reserved for later phases.
+EventBook is a full-stack event ticket booking application. Phase 1 established the project foundations, Phase 2 added the MongoDB data layer, and **Phase 3 adds authentication and authorization**. Event management and booking APIs are reserved for later phases.
 
 ## Technology stack
 
 - **Frontend:** React, JavaScript, Vite, Tailwind CSS, React Router DOM, Axios, Lucide React
-- **Backend:** Node.js, Express.js, Mongoose, JavaScript ES modules
+- **Backend:** Node.js, Express.js, Mongoose, bcryptjs, JSON Web Tokens, JavaScript ES modules
 - **Testing:** Vitest, Supertest, React Testing Library, jest-dom, jsdom, mongodb-memory-server
 - **Database:** MongoDB with Mongoose schemas, validation, references, timestamps, and indexes
 
@@ -22,7 +22,7 @@ From the repository root, install all workspace dependencies:
 npm install
 ```
 
-Copy `client/.env.example` to `client/.env` and `server/.env.example` to `server/.env` if you need to customize local settings. Replace the server URI's username and password placeholders with a MongoDB Atlas database user's credentials, and allow your IP address in the Atlas network access list. The URI selects the `eventbook` database.
+Copy `client/.env.example` to `client/.env` and `server/.env.example` to `server/.env` if you need to customize local settings. Replace the server URI's username and password placeholders with a MongoDB Atlas database user's credentials, and allow your IP address in the Atlas network access list. The URI selects the `eventbook` database. Set `JWT_SECRET` to a random secret of at least 32 bytes; for example, generate one with `node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"`. Set `JWT_EXPIRES_IN` to the desired JWT lifetime, such as `1h`.
 
 ## Development commands
 
@@ -83,19 +83,19 @@ eventbook/
 │   │   ├── config/
 │   │   │   ├── database.js
 │   │   │   └── env.js
-│   │   ├── controllers/
-│   │   ├── services/
+│   │   ├── controllers/     # auth.controller.js
+│   │   ├── services/        # auth.service.js
 │   │   ├── models/           # user.model.js, event.model.js, booking.model.js
-│   │   ├── routes/
-│   │   ├── middleware/
-│   │   ├── validators/
-│   │   ├── utils/            # schema-validators.js
+│   │   ├── routes/          # auth.routes.js
+│   │   ├── middleware/      # authenticate.js, require-admin.js
+│   │   ├── validators/      # auth.validator.js
+│   │   ├── utils/            # auth-token.js, password.js, schema-validators.js
 │   │   ├── app.js
 │   │   └── server.js
 │   ├── tests/
 │   │   ├── unit/
 │   │   ├── helpers/         # mongo-server.js
-│   │   ├── integration/     # health.test.js, database.test.js, models.test.js
+│   │   ├── integration/     # auth.test.js, health.test.js, database.test.js, models.test.js
 │   │   └── global-setup.js
 │   ├── .env.example
 │   └── package.json
@@ -114,9 +114,30 @@ eventbook/
 
 The `User`, `Event`, and `Booking` schemas live in `server/src/models`. They use Mongoose timestamps and schema validation. User email and event code have unique indexes; event date, category, venue, and booking user, event, status, and date have lookup indexes. Event `createdBy` and booking `user`/`event` fields reference their respective Mongoose models. MongoDB connection settings are read from `MONGODB_URI`; startup fails explicitly if the URI is absent or MongoDB cannot be reached.
 
+## Authentication
+
+- `POST /api/auth/register` creates a regular user and stores a bcryptjs password hash (12 salt rounds); client-supplied roles are ignored.
+- `POST /api/auth/login` verifies the password and returns a signed JWT and safe user profile. Tokens use `JWT_SECRET` and `JWT_EXPIRES_IN`.
+- `GET /api/auth/me` requires a Bearer token and returns the current database-verified user.
+
+The password field is excluded from normal Mongoose queries. Passwords are checked against the stored hash during login, and API responses never include the hash.
+
+### Provisioning an admin
+
+There is no public admin-registration endpoint. Register the account normally, then have an authorized database operator promote that account using Atlas Data Explorer or a trusted `mongosh` session connected to the application database:
+
+```javascript
+db.users.updateOne(
+  { email: "admin@example.com" },
+  { $set: { role: "admin" } }
+)
+```
+
+Confirm the operation matched the intended account. Use a restricted operator credential, never expose database credentials to clients, and do not promote accounts through public request data. Admin authorization checks the user's current database role on each request.
+
 All monetary fields (`Event.price`, `Booking.totalPrice`, and `Booking.priceSnapshot`) are stored as integer **paise**. For example, ₹2,500.00 is stored as `250000`. This keeps the representation consistent and avoids fractional monetary values.
 
-Phase 2 does not connect to MongoDB transactions or implement authentication, event APIs, booking workflows, or cancellation logic. No transaction support is assumed; any future transaction-based features must use a MongoDB replica set or another transaction-capable deployment.
+Phase 3 does not implement event APIs, booking workflows, or cancellation logic. No transaction support is assumed; any future transaction-based features must use a MongoDB replica set or another transaction-capable deployment.
 
 ## Health endpoint
 
@@ -129,4 +150,4 @@ The API health check is available at `GET http://localhost:5000/api/health` and 
 }
 ```
 
-Phase 2 establishes database schemas and connection startup only. Authentication, event management APIs, booking, cancellation, and administration are intentionally deferred to later phases.
+Phase 3 adds registration, login, JWT authentication, and admin authorization middleware. Event management APIs, booking, cancellation, and admin event-management routes are intentionally deferred to later phases.
