@@ -4,5 +4,6 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.js"],
+    globalSetup: ["./tests/global-setup.js"],
   },
 });
