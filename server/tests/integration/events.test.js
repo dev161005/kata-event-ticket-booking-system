@@ -20,6 +20,13 @@ import { hashPassword } from "../../src/utils/password.js";
 const testSecret = "phase4-integration-test-secret-0123456789";
 const futureDate = (days = 10) =>
   new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+const futureUtcDay = (days) => {
+  const date = new Date();
+  date.setUTCHours(0, 0, 0, 0);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+const atUtcDay = (day, time) => new Date(`${day}T${time}Z`);
 const eventBody = (overrides = {}) => {
   eventSequence += 1;
   return {
@@ -256,6 +263,409 @@ describe("GET /api/events", () => {
 
     expect(zeroPage.status).toBe(400);
     expect(oversizedLimit.status).toBe(400);
+  });
+
+  it.each([
+    ["full name", "Acoustic Concert Night"],
+    ["partial name", "concert"],
+    ["case-insensitive name", "CONCERT"],
+    ["trimmed name", "  concert  "],
+  ])("searches event names by %s", async (_description, search) => {
+    const match = await insertEvent({ name: "Acoustic Concert Night" });
+    await insertEvent({ name: "Technology Expo" });
+
+    const response = await request(app).get("/api/events").query({ search });
+
+    expect(response.status).toBe(200);
+    expect(response.body.events.map((event) => event._id)).toEqual([match.id]);
+  });
+
+  it("treats search text as a literal and returns no matches cleanly", async () => {
+    const match = await insertEvent({ name: "Live (Acoustic)+ Concert" });
+    await insertEvent({ name: "Acoustic Concert" });
+
+    const literalMatch = await request(app)
+      .get("/api/events")
+      .query({ search: "(Acoustic)+" });
+    const noMatch = await request(app)
+      .get("/api/events")
+      .query({ search: "unlisted event" });
+
+    expect(literalMatch.body.events.map((event) => event._id)).toEqual([match.id]);
+    expect(noMatch.body.events).toEqual([]);
+    expect(noMatch.body.pagination.total).toBe(0);
+  });
+
+  it("rejects excessively long search text", async () => {
+    const response = await request(app)
+      .get("/api/events")
+      .query({ search: "a".repeat(101) });
+
+    expect(response.status).toBe(400);
+    expect(response.body.success).toBe(false);
+  });
+
+  it("never returns archived events from a search", async () => {
+    const visible = await insertEvent({ name: "Concert in the Park" });
+    await insertEvent({
+      name: "Concert in the Hall",
+      isArchived: true,
+      archivedAt: new Date(),
+    });
+
+    const response = await request(app)
+      .get("/api/events")
+      .query({ search: "concert" });
+
+    expect(response.body.events.map((event) => event._id)).toEqual([visible.id]);
+  });
+
+  it.each([
+    ["exact", "Ahmedabad Riverfront"],
+    ["partial", "Riverfront"],
+    ["case-insensitive", "ahmedabad"],
+    ["trimmed", "  riverfront  "],
+  ])("filters by %s venue text", async (_description, venue) => {
+    const match = await insertEvent({ venue: "Ahmedabad Riverfront" });
+    await insertEvent({ venue: "Surat City Hall" });
+
+    const response = await request(app).get("/api/events").query({ venue });
+
+    expect(response.body.events.map((event) => event._id)).toEqual([match.id]);
+  });
+
+  it("returns an empty result for a venue with no matches", async () => {
+    await insertEvent({ venue: "Ahmedabad Riverfront" });
+
+    const response = await request(app)
+      .get("/api/events")
+      .query({ venue: "Vadodara" });
+
+    expect(response.body.events).toEqual([]);
+  });
+
+  it.each([
+    ["matching", "Music", 1],
+    ["case-insensitive", "music", 1],
+    ["unknown", "Comedy", 0],
+  ])("filters by %s category", async (_description, category, expectedCount) => {
+    const match = await insertEvent({ category: "Music" });
+    await insertEvent({ category: "Theatre" });
+
+    const response = await request(app).get("/api/events").query({ category });
+
+    expect(response.body.events).toHaveLength(expectedCount);
+    if (expectedCount) {
+      expect(response.body.events[0]._id).toBe(match.id);
+    }
+  });
+
+  it("filters by startDate only and includes the start boundary", async () => {
+    const startDay = futureUtcDay(3);
+    const before = await insertEvent({
+      eventDate: atUtcDay(futureUtcDay(2), "23:59:59.999"),
+    });
+    const boundary = await insertEvent({
+      eventDate: atUtcDay(startDay, "00:00:00.000"),
+    });
+    const after = await insertEvent({
+      eventDate: atUtcDay(futureUtcDay(4), "12:00:00.000"),
+    });
+
+    const response = await request(app)
+      .get("/api/events")
+      .query({ startDate: startDay });
+
+    expect(response.body.events.map((event) => event._id)).toEqual([
+      boundary.id,
+      after.id,
+    ]);
+    expect(response.body.events.map((event) => event._id)).not.toContain(before.id);
+  });
+
+  it("filters by endDate only and includes the entire end day", async () => {
+    const endDay = futureUtcDay(4);
+    const before = await insertEvent({
+      eventDate: atUtcDay(futureUtcDay(3), "12:00:00.000"),
+    });
+    const boundary = await insertEvent({
+      eventDate: atUtcDay(endDay, "23:59:59.999"),
+    });
+    const after = await insertEvent({
+      eventDate: atUtcDay(futureUtcDay(5), "00:00:00.000"),
+    });
+
+    const response = await request(app)
+      .get("/api/events")
+      .query({ endDate: endDay });
+
+    expect(response.body.events.map((event) => event._id)).toEqual([
+      before.id,
+      boundary.id,
+    ]);
+    expect(response.body.events.map((event) => event._id)).not.toContain(after.id);
+  });
+
+  it("applies both date boundaries inclusively", async () => {
+    const startDay = futureUtcDay(3);
+    const endDay = futureUtcDay(4);
+    const before = await insertEvent({
+      eventDate: atUtcDay(futureUtcDay(2), "23:59:59.999"),
+    });
+    const start = await insertEvent({
+      eventDate: atUtcDay(startDay, "00:00:00.000"),
+    });
+    const end = await insertEvent({
+      eventDate: atUtcDay(endDay, "23:59:59.999"),
+    });
+    const after = await insertEvent({
+      eventDate: atUtcDay(futureUtcDay(5), "00:00:00.000"),
+    });
+
+    const response = await request(app)
+      .get("/api/events")
+      .query({ startDate: startDay, endDate: endDay });
+
+    expect(response.body.events.map((event) => event._id)).toEqual([
+      start.id,
+      end.id,
+    ]);
+    expect(response.body.events.map((event) => event._id)).not.toContain(before.id);
+    expect(response.body.events.map((event) => event._id)).not.toContain(after.id);
+  });
+
+  it("accepts ISO date-time range values", async () => {
+    const day = futureUtcDay(4);
+    const event = await insertEvent({
+      eventDate: atUtcDay(day, "12:00:00.000"),
+    });
+    await insertEvent({
+      eventDate: atUtcDay(day, "18:00:00.000"),
+    });
+
+    const response = await request(app)
+      .get("/api/events")
+      .query({
+        startDate: `${day}T11:00:00.000Z`,
+        endDate: `${day}T13:00:00.000Z`,
+      });
+
+    expect(response.body.events.map((item) => item._id)).toEqual([event.id]);
+  });
+
+  it.each([
+    ["invalid calendar date", "2026-02-30"],
+    ["invalid date text", "next-week"],
+  ])("rejects an %s filter", async (_description, startDate) => {
+    const response = await request(app)
+      .get("/api/events")
+      .query({ startDate });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("rejects a startDate later than endDate", async () => {
+    const response = await request(app)
+      .get("/api/events")
+      .query({ startDate: futureUtcDay(5), endDate: futureUtcDay(4) });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("filters by minimum price in integer paise and includes the boundary", async () => {
+    const boundary = await insertEvent({ price: 5000 });
+    const higher = await insertEvent({ price: 15000 });
+    await insertEvent({ price: 4999 });
+
+    const response = await request(app)
+      .get("/api/events")
+      .query({ minPrice: 5000 });
+
+    expect(response.body.events.map((event) => event._id)).toEqual([
+      boundary.id,
+      higher.id,
+    ]);
+  });
+
+  it("filters by maximum price and includes the boundary", async () => {
+    const lower = await insertEvent({ price: 5000 });
+    const boundary = await insertEvent({ price: 20000 });
+    await insertEvent({ price: 20001 });
+
+    const response = await request(app)
+      .get("/api/events")
+      .query({ maxPrice: 20000 });
+
+    expect(response.body.events.map((event) => event._id)).toEqual([
+      lower.id,
+      boundary.id,
+    ]);
+  });
+
+  it("combines minimum and maximum price boundaries in paise", async () => {
+    const lowerBoundary = await insertEvent({ price: 5000 });
+    const upperBoundary = await insertEvent({ price: 20000 });
+    await insertEvent({ price: 4999 });
+    await insertEvent({ price: 20001 });
+
+    const response = await request(app)
+      .get("/api/events")
+      .query({ minPrice: 5000, maxPrice: 20000 });
+
+    expect(response.body.events.map((event) => event._id)).toEqual([
+      lowerBoundary.id,
+      upperBoundary.id,
+    ]);
+  });
+
+  it.each([
+    ["negative", "-1"],
+    ["decimal", "1.5"],
+    ["unsafe", "9007199254740992"],
+  ])("rejects a %s price filter", async (_description, minPrice) => {
+    const response = await request(app)
+      .get("/api/events")
+      .query({ minPrice });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("rejects a minimum price greater than the maximum", async () => {
+    const response = await request(app)
+      .get("/api/events")
+      .query({ minPrice: 20000, maxPrice: 5000 });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("combines all filters using AND logic", async () => {
+    const startDay = futureUtcDay(3);
+    const endDay = futureUtcDay(5);
+    const match = await insertEvent({
+      name: "Acoustic Concert Night",
+      venue: "Ahmedabad Riverfront",
+      category: "Music",
+      eventDate: atUtcDay(futureUtcDay(4), "12:00:00.000"),
+      price: 8000,
+    });
+    await insertEvent({
+      name: "Acoustic Concert Night",
+      venue: "Surat Riverfront",
+      category: "Music",
+      eventDate: atUtcDay(futureUtcDay(4), "12:00:00.000"),
+      price: 8000,
+    });
+    await insertEvent({
+      name: "Technology Expo",
+      venue: "Ahmedabad Riverfront",
+      category: "Technology",
+      eventDate: atUtcDay(futureUtcDay(4), "12:00:00.000"),
+      price: 8000,
+    });
+
+    const response = await request(app).get("/api/events").query({
+      search: "CONCERT",
+      venue: "ahmedabad",
+      category: "music",
+      startDate: startDay,
+      endDate: endDay,
+      minPrice: 5000,
+      maxPrice: 20000,
+    });
+
+    expect(response.body.events.map((event) => event._id)).toEqual([match.id]);
+    expect(response.body.pagination.total).toBe(1);
+  });
+
+  it.each([
+    ["date", "asc", ["Early", "Middle", "Late"]],
+    ["date", "desc", ["Late", "Middle", "Early"]],
+    ["price", "asc", ["Early", "Middle", "Late"]],
+    ["price", "desc", ["Late", "Middle", "Early"]],
+    ["name", "asc", ["Alpha", "Bravo", "Charlie"]],
+    ["name", "desc", ["Charlie", "Bravo", "Alpha"]],
+  ])("sorts by %s in %s order", async (sortBy, order, expectedNames) => {
+    const day = futureUtcDay(4);
+    await insertEvent({
+      name: "Middle",
+      price: 20000,
+      eventDate: atUtcDay(day, "12:00:00.000"),
+    });
+    await insertEvent({
+      name: "Early",
+      price: 5000,
+      eventDate: atUtcDay(day, "10:00:00.000"),
+    });
+    await insertEvent({
+      name: "Late",
+      price: 40000,
+      eventDate: atUtcDay(day, "14:00:00.000"),
+    });
+    if (sortBy === "name") {
+      await Event.updateOne({ name: "Middle" }, { name: "Bravo" });
+      await Event.updateOne({ name: "Early" }, { name: "Alpha" });
+      await Event.updateOne({ name: "Late" }, { name: "Charlie" });
+    }
+
+    const response = await request(app)
+      .get("/api/events")
+      .query({ sortBy, order });
+
+    expect(response.body.events.map((event) => event.name)).toEqual(expectedNames);
+  });
+
+  it("defaults to event date ascending and uses a stable ID tie-breaker", async () => {
+    const day = futureUtcDay(4);
+    const first = await insertEvent({
+      name: "Same Date One",
+      eventDate: atUtcDay(day, "12:00:00.000"),
+    });
+    const second = await insertEvent({
+      name: "Same Date Two",
+      eventDate: atUtcDay(day, "12:00:00.000"),
+    });
+    const earlier = await insertEvent({
+      name: "Earlier Date",
+      eventDate: atUtcDay(futureUtcDay(3), "12:00:00.000"),
+    });
+
+    const response = await request(app).get("/api/events");
+
+    expect(response.body.events.map((event) => event._id)).toEqual([
+      earlier.id,
+      first.id,
+      second.id,
+    ]);
+  });
+
+  it.each([
+    ["sortBy", "rating"],
+    ["order", "sideways"],
+  ])("rejects unsupported %s values", async (key, value) => {
+    const response = await request(app)
+      .get("/api/events")
+      .query({ [key]: value });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("calculates pagination totals after filtering", async () => {
+    await insertEvent({ category: "Music" });
+    await insertEvent({ category: "Music" });
+    await insertEvent({ category: "Theatre" });
+
+    const response = await request(app)
+      .get("/api/events")
+      .query({ category: "music", page: 2, limit: 1 });
+
+    expect(response.status).toBe(200);
+    expect(response.body.events).toHaveLength(1);
+    expect(response.body.pagination).toEqual({
+      page: 2,
+      limit: 1,
+      total: 2,
+      totalPages: 2,
+    });
   });
 });
 

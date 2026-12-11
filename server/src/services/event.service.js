@@ -18,13 +18,73 @@ export async function createEvent(eventData, adminId) {
   }
 }
 
-export async function listEvents({ page, limit, skip }) {
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function buildEventFilter({
+  search,
+  venue,
+  category,
+  startDate,
+  endDate,
+  minPrice,
+  maxPrice,
+}) {
+  const filter = { ...visibleEventFilter };
+
+  if (search) {
+    filter.name = { $regex: escapeRegex(search), $options: "i" };
+  }
+  if (venue) {
+    filter.venue = { $regex: escapeRegex(venue), $options: "i" };
+  }
+  if (category) {
+    filter.category = {
+      $regex: `^${escapeRegex(category)}$`,
+      $options: "i",
+    };
+  }
+  if (startDate || endDate) {
+    filter.eventDate = {};
+    if (startDate) filter.eventDate.$gte = startDate;
+    if (endDate) filter.eventDate.$lte = endDate;
+  }
+  if (minPrice !== undefined || maxPrice !== undefined) {
+    filter.price = {};
+    if (minPrice !== undefined) filter.price.$gte = minPrice;
+    if (maxPrice !== undefined) filter.price.$lte = maxPrice;
+  }
+
+  return filter;
+}
+
+export async function listEvents({
+  page,
+  limit,
+  skip,
+  sortBy = "date",
+  order = "asc",
+  ...filters
+}) {
+  const filter = buildEventFilter(filters);
+  const sortFields = {
+    date: "eventDate",
+    price: "price",
+    name: "name",
+  };
+  const sortDirection = order === "desc" ? -1 : 1;
+  const sort = {
+    [sortFields[sortBy]]: sortDirection,
+    _id: 1,
+  };
+
   const [events, total] = await Promise.all([
-    Event.find(visibleEventFilter)
-      .sort({ eventDate: 1, _id: 1 })
+    Event.find(filter)
+      .sort(sort)
       .skip(skip)
       .limit(limit),
-    Event.countDocuments(visibleEventFilter),
+    Event.countDocuments(filter),
   ]);
 
   return { events, total };

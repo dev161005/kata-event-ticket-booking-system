@@ -190,6 +190,7 @@ describe("Event model", () => {
     expect(hasIndex(indexes, "eventDate_1")).toBe(true);
     expect(hasIndex(indexes, "category_1")).toBe(true);
     expect(hasIndex(indexes, "venue_1")).toBe(true);
+    expect(hasIndex(indexes, "price_1")).toBe(true);
   });
 });
 

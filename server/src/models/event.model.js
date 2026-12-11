@@ -43,6 +43,7 @@ const eventSchema = new mongoose.Schema(
       type: Number,
       required: true,
       min: 0,
+      index: true,
       validate: {
         validator: isNonNegativeInteger,
         message: "price must be a non-negative integer amount in paise",

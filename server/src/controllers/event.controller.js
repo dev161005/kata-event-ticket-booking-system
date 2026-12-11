@@ -9,7 +9,7 @@ import {
 import {
   isValidEventId,
   validateCreateEventInput,
-  validatePaginationQuery,
+  validateEventSearchQuery,
   validateSeatQuantity,
   validateUpdateEventInput,
 } from "../validators/event.validator.js";
@@ -49,7 +49,7 @@ export async function create(req, res) {
 }
 
 export async function list(req, res) {
-  const validation = validatePaginationQuery(req.query);
+  const validation = validateEventSearchQuery(req.query);
   if (validation.error) {
     return respondError(res, 400, validation.error);
   }

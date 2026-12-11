@@ -152,6 +152,20 @@ All monetary fields (`Event.price`, `Booking.totalPrice`, and `Booking.priceSnap
 
 Phase 4 does not implement event search/filtering, booking workflows, or cancellation logic. No transaction support is assumed; any future transaction-based features must use a MongoDB replica set or another transaction-capable deployment.
 
+## Event search and filtering
+
+`GET /api/events` remains the public event listing endpoint. It supports:
+
+- `search` for case-insensitive partial matches against event names
+- `venue` for case-insensitive partial venue matches
+- `category` for case-insensitive category matches
+- `startDate` and `endDate` for an inclusive date range
+- `minPrice` and `maxPrice` for integer paise boundaries
+- `sortBy=date|price|name` and `order=asc|desc`
+- `page` and `limit` pagination
+
+Filters use MongoDB queries and are combined with AND logic. Date-only boundaries use UTC start/end-of-day; archived events are always excluded. The existing event date, category, venue, and price indexes support individual lookup fields. Case-insensitive regular-expression name/venue matching is not made into a claimed full-text index optimization.
+
 ## Health endpoint
 
 The API health check is available at `GET http://localhost:5000/api/health` and returns:
@@ -163,4 +177,4 @@ The API health check is available at `GET http://localhost:5000/api/health` and 
 }
 ```
 
-Phase 4 includes registration, login, JWT authentication, admin authorization middleware, and event management endpoints. Event search/filtering, booking, cancellation, and admin user management remain deferred to later phases.
+Phase 4 includes registration, login, JWT authentication, admin authorization middleware, and event management endpoints. Booking, cancellation, and admin user management remain deferred to later phases.
