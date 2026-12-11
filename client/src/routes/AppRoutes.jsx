@@ -1,13 +1,36 @@
 import { Route, Routes } from "react-router-dom";
+import AdminRoute from "../components/AdminRoute.jsx";
+import ProtectedRoute from "../components/ProtectedRoute.jsx";
+import AdminDashboardPage from "../pages/AdminDashboardPage.jsx";
+import AdminEventFormPage from "../pages/AdminEventFormPage.jsx";
+import BookingDetailsPage from "../pages/BookingDetailsPage.jsx";
+import EventDetailsPage from "../pages/EventDetailsPage.jsx";
+import EventsPage from "../pages/EventsPage.jsx";
 import MainLayout from "../layouts/MainLayout.jsx";
 import HomePage from "../pages/HomePage.jsx";
+import LoginPage from "../pages/LoginPage.jsx";
+import MyBookingsPage from "../pages/MyBookingsPage.jsx";
 import NotFoundPage from "../pages/NotFoundPage.jsx";
+import RegisterPage from "../pages/RegisterPage.jsx";
 
 export default function AppRoutes() {
   return (
     <Routes>
       <Route element={<MainLayout />}>
         <Route index element={<HomePage />} />
+        <Route path="events" element={<EventsPage />} />
+        <Route path="events/:id" element={<EventDetailsPage />} />
+        <Route path="login" element={<LoginPage />} />
+        <Route path="register" element={<RegisterPage />} />
+        <Route element={<ProtectedRoute />}>
+          <Route path="my-bookings" element={<MyBookingsPage />} />
+          <Route path="bookings/:id" element={<BookingDetailsPage />} />
+        </Route>
+        <Route element={<AdminRoute />}>
+          <Route path="admin" element={<AdminDashboardPage />} />
+          <Route path="admin/events/new" element={<AdminEventFormPage />} />
+          <Route path="admin/events/:id/edit" element={<AdminEventFormPage />} />
+        </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

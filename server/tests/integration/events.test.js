@@ -16,6 +16,7 @@ import Event from "../../src/models/event.model.js";
 import User from "../../src/models/user.model.js";
 import { generateAuthToken } from "../../src/utils/auth-token.js";
 import { hashPassword } from "../../src/utils/password.js";
+import { createTestDatabaseUri } from "../helpers/database-uri.js";
 
 const testSecret = "phase4-integration-test-secret-0123456789";
 const futureDate = (days = 10) =>
@@ -77,7 +78,10 @@ beforeAll(async () => {
   originalJwtExpiresIn = process.env.JWT_EXPIRES_IN;
   process.env.JWT_SECRET = testSecret;
   process.env.JWT_EXPIRES_IN = "1h";
-  testDatabaseUri = `${inject("mongoBaseUri")}eventbook_events_test`;
+  testDatabaseUri = createTestDatabaseUri(
+    inject("mongoBaseUri"),
+    "eventbook_events_test"
+  );
   await connectToDatabase(testDatabaseUri);
   passwordHash = await hashPassword("test-password-123");
   await Promise.all([User.init(), Event.init(), Booking.init()]);
@@ -451,6 +455,32 @@ describe("GET /api/events", () => {
       });
 
     expect(response.body.events.map((item) => item._id)).toEqual([event.id]);
+  });
+
+  it.each([
+    "2026-12-11T10:00:00Z",
+    "2026-12-11T10:00:00+05:30",
+    "2026-12-11T10:00:00+14:00",
+    "2026-12-11T10:00:00-14:00",
+  ])("accepts ISO date-time with valid timezone offset %s", async (startDate) => {
+    const response = await request(app)
+      .get("/api/events")
+      .query({ startDate });
+
+    expect(response.status).toBe(200);
+  });
+
+  it.each([
+    "2026-12-11T10:00:00+14:01",
+    "2026-12-11T10:00:00+14:59",
+    "2026-12-11T10:00:00-14:01",
+    "2026-12-11T10:00:00-14:59",
+  ])("rejects ISO date-time with invalid timezone offset %s", async (startDate) => {
+    const response = await request(app)
+      .get("/api/events")
+      .query({ startDate });
+
+    expect(response.status).toBe(400);
   });
 
   it.each([

@@ -1,6 +1,46 @@
 # EventBook
 
-EventBook is a full-stack event ticket booking application. Phase 1 established the project foundations, Phase 2 added the MongoDB data layer, Phase 3 added authentication and authorization, and **Phase 4 adds the Event Management API**. Booking and search/filtering features are reserved for later phases.
+EventBook is a full-stack event ticket booking application for discovering events, booking tickets, and managing event listings. Phases 1–9 are implemented, including the real API-connected React frontend.
+
+## Objectives
+
+- Provide a public event catalogue with search, filtering, sorting, and pagination.
+- Let users register, authenticate, book tickets, view booking history, and cancel eligible bookings.
+- Give database-authorized administrators tools to manage events and seat availability.
+- Preserve booking history and seat counts with transactional MongoDB updates.
+- Keep monetary values as integer paise throughout the API and database.
+
+## Key features
+
+- JWT authentication and database-backed user/admin authorization.
+- MongoDB-backed event management and event search.
+- Atomic ticket reservation and transactional cancellation with seat restoration.
+- Responsive React pages for public discovery, accounts, bookings, and admin event management.
+- Backend integration and isolated in-memory replica-set tests.
+
+## Screenshots
+
+Screenshots are not currently included in the repository. Add reviewed screenshots here when available:
+
+| Screen | Screenshot |
+| --- | --- |
+| Home and event discovery | _Screenshot not yet added_ |
+| Booking details and cancellation | _Screenshot not yet added_ |
+| Admin event dashboard | _Screenshot not yet added_ |
+
+## System architecture
+
+```mermaid
+flowchart LR
+    Browser["React client<br/>React Router, Axios"] -->|JSON + Bearer JWT| API["Express API"]
+    API --> Auth["Auth, event, booking routes"]
+    Auth --> Validate["Authentication, admin guards, validators"]
+    Validate --> Controllers["Controllers and services"]
+    Controllers --> Mongoose["Mongoose models"]
+    Mongoose --> MongoDB[("MongoDB")]
+```
+
+More detail is available in [docs/architecture.md](docs/architecture.md), [docs/database.md](docs/database.md), and [docs/api.md](docs/api.md).
 
 ## Technology stack
 
@@ -13,6 +53,7 @@ EventBook is a full-stack event ticket booking application. Phase 1 established 
 
 - Node.js 20.19 or newer
 - npm 10 or newer
+- MongoDB and `mongosh`; use a replica set or compatible cluster for booking transactions
 
 ## Installation
 
@@ -22,7 +63,14 @@ From the repository root, install all workspace dependencies:
 npm install
 ```
 
-Copy `client/.env.example` to `client/.env` and `server/.env.example` to `server/.env` if you need to customize local settings. Replace the server URI's username and password placeholders with a MongoDB Atlas database user's credentials, and allow your IP address in the Atlas network access list. The URI selects the `eventbook` database. Set `JWT_SECRET` to a random secret of at least 32 bytes; for example, generate one with `node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"`. Set `JWT_EXPIRES_IN` to the desired JWT lifetime, such as `1h`.
+Create local environment files from the examples, then set the server JWT secret and verify the MongoDB URI. These commands do not overwrite existing files:
+
+```powershell
+if (-not (Test-Path client\.env)) { Copy-Item client\.env.example client\.env }
+if (-not (Test-Path server\.env)) { Copy-Item server\.env.example server\.env }
+```
+
+Never commit `.env` files or reuse a public sample JWT secret. For Atlas, replace the local URI with your own cluster URI and restrict database/network credentials. Full variable descriptions are in [Environment configuration](#environment-configuration).
 
 ## Development commands
 
@@ -40,6 +88,24 @@ npm run dev:server
 ```
 
 The client runs on Vite's default development URL (`http://localhost:5173`). The API listens on port `5000` by default and waits for a successful MongoDB connection before listening.
+To start only the API without the file watcher, use `npm run start:server`. After building the client, the Vite preview server can be run with `npm run preview --workspace client`.
+
+### MongoDB setup
+
+Booking creation and cancellation require a MongoDB replica set or sharded cluster. For a local Windows development replica set, create a dedicated data directory and start `mongod` in a terminal:
+
+```powershell
+New-Item -ItemType Directory -Force -Path "$env:LOCALAPPDATA\EventBook\mongo-data"
+mongod --replSet rs0 --dbpath "$env:LOCALAPPDATA\EventBook\mongo-data" --bind_ip 127.0.0.1
+```
+
+In another terminal, initiate this new local replica set once:
+
+```powershell
+mongosh "mongodb://127.0.0.1:27017" --eval "rs.initiate()"
+```
+
+Do not run `rs.initiate()` again if this replica set is already initialized. Set the local API URI to `mongodb://127.0.0.1:27017/eventbook?replicaSet=rs0`. An Atlas deployment must use your own replica-set-capable cluster and credentials; never use production data for destructive testing.
 
 Run all tests or a specific suite:
 
@@ -53,6 +119,20 @@ Backend integration tests use an isolated MongoDB 7.0.29 instance through `mongo
 
 Create a production client build with `npm run build:client`.
 
+## Environment configuration
+
+| Variable | File | Purpose and default |
+| --- | --- | --- |
+| `VITE_API_URL` | `client/.env` | API base URL, including `/api`; defaults in the example to `http://localhost:5000/api`. |
+| `PORT` | `server/.env` | Express listening port; defaults to `5000`. |
+| `CLIENT_URL` | `server/.env` | Exact browser origin allowed by CORS; defaults to `http://localhost:5173`. Set it to the deployed frontend origin in each environment. |
+| `NODE_ENV` | `server/.env` | Runtime mode; defaults to `development`. Set to `production` for deployment. |
+| `MONGODB_URI` | `server/.env` | Required MongoDB connection string and database name. Local replica-set example: `mongodb://127.0.0.1:27017/eventbook?replicaSet=rs0`. |
+| `JWT_SECRET` | `server/.env` | Required signing secret with at least 32 UTF-8 bytes. Generate a unique value locally; do not use or publish a sample value. |
+| `JWT_EXPIRES_IN` | `server/.env` | `jsonwebtoken` expiration duration, for example `1h`; defaults to `1h`. |
+
+The committed `.env.example` files contain no account credentials. Change local values as appropriate, keep real `.env` files private, and never paste connection strings or JWT secrets into documentation or issue reports. `VITE_API_URL` is bundled into the frontend at build time and must point to the matching API deployment.
+
 ## Project structure
 
 ```text
@@ -62,13 +142,14 @@ eventbook/
 │   ├── public/
 │   ├── src/
 │   │   ├── assets/
-│   │   ├── components/       # Header.jsx
+│   │   ├── components/       # Shared navigation, cards, routes, and UI
+│   │   ├── context/          # Backend-verified authentication state
 │   │   ├── layouts/          # MainLayout.jsx
-│   │   ├── pages/            # HomePage.jsx, NotFoundPage.jsx
+│   │   ├── pages/            # Public, account, booking, and admin screens
 │   │   ├── routes/           # AppRoutes.jsx
-│   │   ├── services/         # api.js
+│   │   ├── services/         # Axios client and API endpoint adapters
 │   │   ├── hooks/
-│   │   ├── context/
+│   │   ├── test/             # Shared test setup
 │   │   ├── utils/
 │   │   ├── App.jsx
 │   │   ├── App.test.jsx
@@ -83,25 +164,29 @@ eventbook/
 │   │   ├── config/
 │   │   │   ├── database.js
 │   │   │   └── env.js
-│   │   ├── controllers/     # auth.controller.js, event.controller.js
-│   │   ├── services/        # auth.service.js, event.service.js
+│   │   ├── controllers/     # auth.controller.js, event.controller.js, booking.controller.js
+│   │   ├── services/        # auth.service.js, event.service.js, booking.service.js
 │   │   ├── models/           # user.model.js, event.model.js, booking.model.js
-│   │   ├── routes/          # auth.routes.js, event.routes.js
+│   │   ├── routes/          # auth.routes.js, event.routes.js, booking.routes.js
 │   │   ├── middleware/      # authenticate.js, require-admin.js
-│   │   ├── validators/      # auth.validator.js, event.validator.js
+│   │   ├── validators/      # auth.validator.js, event.validator.js, booking.validator.js
 │   │   ├── utils/            # auth-token.js, password.js, schema-validators.js
 │   │   ├── app.js
 │   │   └── server.js
 │   ├── tests/
 │   │   ├── unit/
 │   │   ├── helpers/         # mongo-server.js
-│   │   ├── integration/     # auth.test.js, events.test.js, health.test.js, database.test.js, models.test.js
+│   │   ├── integration/     # auth.test.js, events.test.js, bookings.test.js, health.test.js, database.test.js, models.test.js
 │   │   └── global-setup.js
 │   ├── .env.example
 │   └── package.json
 │
 ├── docs/
+│   ├── api.md, architecture.md, database.md
+│   ├── phase-*-completion-report.md
+│   ├── final-test-report.md
 │   └── postman/
+│       └── eventbook.postman_collection.json
 │
 ├── .gitignore
 ├── package.json
@@ -150,7 +235,7 @@ Confirm the operation matched the intended account. Use a restricted operator cr
 
 All monetary fields (`Event.price`, `Booking.totalPrice`, and `Booking.priceSnapshot`) are stored as integer **paise**. For example, ₹2,500.00 is stored as `250000`. This keeps the representation consistent and avoids fractional monetary values.
 
-Phase 4 does not implement event search/filtering, booking workflows, or cancellation logic. No transaction support is assumed; any future transaction-based features must use a MongoDB replica set or another transaction-capable deployment.
+Event management, search/filtering, authenticated ticket booking, and backend booking management are implemented in Phases 4–7. Refunds, payment processing, and booking history interfaces remain out of scope.
 
 ## Event search and filtering
 
@@ -166,6 +251,61 @@ Phase 4 does not implement event search/filtering, booking workflows, or cancell
 
 Filters use MongoDB queries and are combined with AND logic. Date-only boundaries use UTC start/end-of-day; archived events are always excluded. The existing event date, category, venue, and price indexes support individual lookup fields. Case-insensitive regular-expression name/venue matching is not made into a claimed full-text index optimization.
 
+## Ticket booking API
+
+`POST /api/bookings` requires an authenticated user and accepts:
+
+```json
+{
+  "eventId": "EVENT_OBJECT_ID",
+  "tickets": 2
+}
+```
+
+The authenticated database user is always used as the booking owner; client-supplied user IDs and prices are ignored. Ticket quantity must be a positive safe integer. The API rejects invalid or missing fields, nonexistent, archived, or started events, insufficient seats, and totals outside the safe integer range.
+
+Successful requests return `201` with `{ success: true, booking }`:
+
+```json
+{
+  "success": true,
+  "booking": {
+    "bookingId": "BOOKING_OBJECT_ID",
+    "eventId": "EVENT_OBJECT_ID",
+    "eventName": "City Lights Live",
+    "tickets": 2,
+    "pricePerTicket": 50000,
+    "totalPrice": 100000,
+    "bookingDate": "2026-12-11T10:00:00.000Z",
+    "status": "confirmed"
+  }
+}
+```
+
+The `booking` object contains `bookingId`, `eventId`, `eventName`, `tickets`, `pricePerTicket`, `totalPrice`, `bookingDate`, and `status`. Prices use integer paise. `pricePerTicket` and `priceSnapshot` are taken from the event's current database price; `totalPrice` is that price multiplied by the ticket quantity. New bookings have status `confirmed`.
+
+Validation errors return `400`; unauthenticated requests return `401`; missing events return `404`; archived/started events, insufficient seats, and unsafe totals return `409`. Unexpected transaction or database errors return `500` with `{ success: false, message }` and do not expose internal database details.
+
+The seat decrement and booking insert are one MongoDB transaction. An atomic conditional update decrements seats only when enough are available and the event is active and upcoming. If booking creation fails, the transaction aborts and the seat decrement is rolled back. Transaction retries use MongoDB's `withTransaction` behavior; there is no non-transactional fallback.
+
+Transactions require MongoDB replica-set or sharded-cluster support. Configure deployments accordingly. Backend integration tests use an isolated one-member in-memory replica set and do not connect to the configured application database.
+
+## Booking management API
+
+All booking management endpoints require a Bearer token. Ownership is derived from the authenticated database user; query parameters and request bodies cannot select another user.
+
+| Method and route | Behavior |
+| --- | --- |
+| `GET /api/bookings/my?page=1&limit=20` | Returns only the authenticated user's bookings, newest first, with pagination. Archived event details are included. |
+| `GET /api/bookings/:id` | Returns a booking only to its owner. Another user's booking is indistinguishable from a missing booking (`404`). |
+| `PATCH /api/bookings/:id/cancel` | Cancels an owned confirmed booking if its event has not started, restoring seats transactionally. Client-supplied status is ignored. |
+
+Booking list and detail responses include `bookingId`, `eventId`, `eventName`, `eventDate`, `venue`, `tickets`, `pricePerTicket`, `totalPrice`, `bookingDate`, and `status`. Price fields continue to use the original integer-paise snapshot, even if the event price later changes.
+
+Cancellation returns `200` with the updated booking and `status: "cancelled"`. Invalid IDs or pagination return `400`; unauthenticated requests return `401`; missing or non-owned bookings return `404`; already-cancelled bookings, started events, capacity conflicts, and seat-restoration conflicts return `409`. Unexpected transaction/database errors return a sanitized `500`.
+
+Seat restoration and the confirmed-to-cancelled status transition run in one MongoDB transaction. An atomic seat-capacity condition prevents `availableSeats` from exceeding `totalSeats`; an atomic confirmed-status condition plus transaction conflict retry prevents concurrent cancellations from restoring seats twice. Cancelled booking records and their price/date history remain stored.
+
 ## Health endpoint
 
 The API health check is available at `GET http://localhost:5000/api/health` and returns:
@@ -177,4 +317,53 @@ The API health check is available at `GET http://localhost:5000/api/health` and 
 }
 ```
 
-Phase 4 includes registration, login, JWT authentication, admin authorization middleware, and event management endpoints. Booking, cancellation, and admin user management remain deferred to later phases.
+Phase 7 added authenticated booking listing, owner-only detail access, and transactional cancellation. Refunds, payment processing, and admin booking management are not implemented.
+
+## Frontend application
+
+The React client provides the home page, searchable/filterable event catalogue, event details and booking creation, registration and login, booking history/details/cancellation, and the admin event dashboard. Routes are registered in `client/src/routes/AppRoutes.jsx`; `ProtectedRoute` and `AdminRoute` use the backend-verified profile for navigation and display only. All authorization is enforced by the backend on every protected API request.
+
+The frontend uses `client/src/services/api.js` and the auth, event, and booking endpoint adapters to call the real API. Set `VITE_API_URL` in `client/.env` to the API base URL; `client/.env.example` uses `http://localhost:5000/api`. The API's configured `CLIENT_URL` must allow the client origin.
+
+After login, the JWT is held in `sessionStorage` for the current browser tab and is sent as a Bearer token. The frontend verifies any existing token with `GET /api/auth/me` before restoring the user profile. This is not an HttpOnly-cookie design: browser script execution can access session storage, so production deployments should pair it with a strong Content Security Policy and consider a backend-managed secure cookie architecture.
+
+Event filters use the backend query names and convert rupee input to integer paise. Event and booking pages display server responses and report API failures rather than substituting demo data. Event management lists only active events because the current event API does not expose archived events; the dashboard labels the archived count as unavailable rather than deriving a misleading value.
+
+Client tests mock the API service boundary for deterministic interaction checks. Backend integration tests use an isolated in-memory MongoDB replica set. The Phase 9 browser smoke flow was also verified against a separate in-memory replica set; no configured Atlas database was used.
+
+## Important business rules
+
+- Public registration always creates a regular user; administrators are provisioned by an authorized database operator.
+- Only non-archived future events with enough available seats can be booked.
+- Event and booking money fields are non-negative safe integers in paise.
+- A booking snapshots the ticket price at booking time; later event-price edits do not rewrite booking history.
+- Booking ownership comes from the authenticated database user, not request data.
+- Booking creation and cancellation require a MongoDB replica set or sharded cluster and commit seat and booking updates transactionally.
+- Archiving an event preserves it and its bookings; the current event API does not provide an archived-event listing.
+
+## Security considerations
+
+- Passwords are bcrypt-hashed with 12 salt rounds and omitted from normal user queries and API responses.
+- JWTs use HS256, require a 32-byte-or-longer secret, and are checked against the current database user on protected requests.
+- Admin routes check the user's current database role. Frontend route guards are navigation UX, not a security boundary.
+- Event and booking request values are validated; MongoDB query filters do not accept arbitrary client-supplied ownership.
+- CORS allows the configured `CLIENT_URL`; this is not a substitute for authentication or authorization.
+- Login and registration rate limiting is not implemented.
+- Frontend JWT storage uses `sessionStorage`, which is accessible to same-origin JavaScript. Production deployments should apply strong XSS defenses and consider a secure, HttpOnly cookie architecture.
+- See [docs/final-project-report.md](docs/final-project-report.md) for the security review and known limitations.
+
+## Known limitations
+
+- There is no payment processing, refund workflow, notification delivery, QR ticket generation, or admin booking-management interface.
+- The admin dashboard cannot show archived-event totals because no such API endpoint exists.
+- Event name and venue search use escaped case-insensitive partial regular expressions; performance may require a dedicated search strategy at larger scale.
+- The API does not implement login/registration rate limiting or an HttpOnly-cookie session.
+- Browser journeys were smoke-tested against an isolated database, but a persistent browser-automation suite is not included.
+
+## Future improvements
+
+These are not implemented features: add rate limiting and monitoring; evaluate secure cookie-based sessions and a suitable CSRF strategy; add admin archive reporting; assess indexed search options against production-scale data; and add a maintained browser E2E suite.
+
+## Author and contributors
+
+The repository does not declare an individual author. See the repository owner and contributor history on [GitHub](https://github.com/dev161005/kata-event-ticket-booking-system).

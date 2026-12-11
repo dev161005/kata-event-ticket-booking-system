@@ -15,6 +15,7 @@ import {
 import { connectToDatabase } from "../../src/config/database.js";
 import User from "../../src/models/user.model.js";
 import app from "../../src/app.js";
+import { createTestDatabaseUri } from "../helpers/database-uri.js";
 
 const testSecret = "phase3-integration-test-secret-0123456789";
 const registrationData = (overrides = {}) => ({
@@ -90,7 +91,10 @@ beforeAll(async () => {
   originalJwtExpiresIn = process.env.JWT_EXPIRES_IN;
   process.env.JWT_SECRET = testSecret;
   process.env.JWT_EXPIRES_IN = "2h";
-  testDatabaseUri = `${inject("mongoBaseUri")}eventbook_auth_test`;
+  testDatabaseUri = createTestDatabaseUri(
+    inject("mongoBaseUri"),
+    "eventbook_auth_test"
+  );
   await connectToDatabase(testDatabaseUri);
   await User.init();
 });

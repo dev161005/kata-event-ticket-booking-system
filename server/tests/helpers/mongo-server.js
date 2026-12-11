@@ -1,7 +1,11 @@
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { MongoMemoryReplSet } from "mongodb-memory-server";
 
 export function createTestMongoServer() {
-  return MongoMemoryServer.create({
+  return MongoMemoryReplSet.create({
     binary: { version: "7.0.29" },
+    replSet: {
+      count: 1,
+      args: ["--setParameter", "enableTestCommands=1"],
+    },
   });
 }

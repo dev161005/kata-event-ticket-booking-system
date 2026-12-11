@@ -1,0 +1,242 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const services = vi.hoisted(() => ({
+  auth: {
+    getCurrentUser: vi.fn(),
+    login: vi.fn(),
+    register: vi.fn(),
+  },
+  events: {
+    addEventSeats: vi.fn(),
+    archiveEvent: vi.fn(),
+    createEvent: vi.fn(),
+    getEvent: vi.fn(),
+    listEvents: vi.fn(),
+    updateEvent: vi.fn(),
+  },
+  bookings: {
+    cancelBooking: vi.fn(),
+    createBooking: vi.fn(),
+    getBooking: vi.fn(),
+    listMyBookings: vi.fn(),
+  },
+}));
+
+vi.mock("./services/authService.js", () => services.auth);
+vi.mock("./services/eventService.js", () => services.events);
+vi.mock("./services/bookingService.js", () => services.bookings);
+
+import App from "./App.jsx";
+
+const event = {
+  id: "507f1f77bcf86cd799439011",
+  name: "Rooftop Jazz Evening",
+  description: "An evening of live jazz.",
+  venue: "The Glasshouse, Mumbai",
+  category: "Music",
+  eventDate: "2027-01-08T19:00:00.000Z",
+  price: 125000,
+  availableSeats: 42,
+  totalSeats: 180,
+  isArchived: false,
+};
+const user = {
+  id: "507f1f77bcf86cd799439012",
+  name: "Taylor Example",
+  email: "taylor@example.test",
+  role: "user",
+};
+const admin = { ...user, role: "admin" };
+const confirmedBooking = {
+  id: "507f1f77bcf86cd799439013",
+  eventId: event.id,
+  eventName: event.name,
+  eventDate: event.eventDate,
+  venue: event.venue,
+  tickets: 2,
+  pricePerTicket: 125000,
+  totalPrice: 250000,
+  bookingDate: "2026-12-10T10:00:00.000Z",
+  status: "confirmed",
+};
+
+function renderAt(path, token, currentUser = user) {
+  window.history.replaceState({}, "", path);
+  if (token) sessionStorage.setItem("eventbook.authToken", token);
+  services.auth.getCurrentUser.mockResolvedValue(currentUser);
+  return render(<App />);
+}
+
+afterEach(cleanup);
+
+beforeEach(() => {
+  sessionStorage.clear();
+  window.history.replaceState({}, "", "/");
+  vi.clearAllMocks();
+  services.auth.getCurrentUser.mockResolvedValue(user);
+  services.auth.login.mockResolvedValue({ token: "jwt-user", user });
+  services.auth.register.mockResolvedValue(user);
+  services.events.listEvents.mockResolvedValue({
+    events: [event],
+    pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+  });
+  services.events.getEvent.mockResolvedValue(event);
+  services.events.createEvent.mockResolvedValue(event);
+  services.events.updateEvent.mockResolvedValue(event);
+  services.events.archiveEvent.mockResolvedValue(event);
+  services.events.addEventSeats.mockResolvedValue(event);
+  services.bookings.createBooking.mockResolvedValue(confirmedBooking);
+  services.bookings.listMyBookings.mockResolvedValue({
+    bookings: [confirmedBooking],
+    pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+  });
+  services.bookings.getBooking.mockResolvedValue(confirmedBooking);
+  services.bookings.cancelBooking.mockResolvedValue({
+    ...confirmedBooking,
+    status: "cancelled",
+  });
+});
+
+describe("API-integrated frontend", () => {
+  it("authenticates with the backend, stores its token in the tab, and loads bookings", async () => {
+    renderAt("/login");
+    fireEvent.change(screen.getByLabelText(/^email$/i), {
+      target: { value: user.email },
+    });
+    fireEvent.change(screen.getByLabelText(/^password$/i), {
+      target: { value: "private-password" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^sign in$/i }));
+
+    expect(await screen.findByRole("heading", { name: /my bookings/i })).toBeInTheDocument();
+    expect(await screen.findByText(confirmedBooking.eventName)).toBeInTheDocument();
+    expect(services.auth.login).toHaveBeenCalledWith({
+      email: user.email,
+      password: "private-password",
+    });
+    expect(sessionStorage.getItem("eventbook.authToken")).toBe("jwt-user");
+    expect(sessionStorage.getItem("password")).toBeNull();
+    expect(services.bookings.listMyBookings).toHaveBeenCalledWith(
+      { page: 1, limit: 20 },
+      expect.any(Object)
+    );
+  });
+
+  it("restores a session through /auth/me and shows backend event prices in paise", async () => {
+    renderAt("/events", "existing-jwt");
+
+    expect(await screen.findByRole("heading", { name: event.name })).toBeInTheDocument();
+    expect(services.auth.getCurrentUser).toHaveBeenCalledOnce();
+    expect(services.events.listEvents).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 1, limit: 20 }),
+      expect.any(Object)
+    );
+    expect(services.events.listEvents.mock.calls[0][0]).not.toHaveProperty("search");
+    expect(services.events.listEvents.mock.calls[0][0]).not.toHaveProperty("minPrice");
+    expect(screen.getByText("₹1,250.00")).toBeInTheDocument();
+  });
+
+  it("sends search and INR-entered price filters as backend paise query values", async () => {
+    renderAt("/events");
+    await screen.findByRole("heading", { name: event.name });
+    fireEvent.change(screen.getByRole("searchbox", { name: /search events/i }), {
+      target: { value: "jazz" },
+    });
+    fireEvent.change(screen.getByLabelText(/minimum price/i), {
+      target: { value: "1000" },
+    });
+
+    await waitFor(() => {
+      expect(services.events.listEvents).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: "jazz", minPrice: 100000 }),
+        expect.any(Object)
+      );
+    });
+  });
+
+  it("shows a real booking response only after the backend accepts the booking", async () => {
+    renderAt(`/events/${event.id}`, "user-jwt");
+    expect(await screen.findByRole("heading", { name: event.name })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/ticket quantity/i), {
+      target: { value: "2" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /book tickets/i }));
+
+    expect(await screen.findByRole("heading", { name: /booking details/i })).toBeInTheDocument();
+    expect(services.bookings.createBooking).toHaveBeenCalledWith(event.id, 2);
+    expect(services.bookings.getBooking).toHaveBeenCalledWith(
+      confirmedBooking.id,
+      expect.any(Object)
+    );
+  });
+
+  it("keeps the user on event details and displays a backend booking conflict", async () => {
+    services.bookings.createBooking.mockRejectedValue({
+      response: { status: 409, data: { message: "Insufficient available seats" } },
+    });
+    renderAt(`/events/${event.id}`, "user-jwt");
+    await screen.findByRole("heading", { name: event.name });
+    fireEvent.click(screen.getByRole("button", { name: /book tickets/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/insufficient available seats/i);
+    expect(window.location.pathname).toBe(`/events/${event.id}`);
+    expect(services.bookings.createBooking).toHaveBeenCalledWith(event.id, 1);
+  });
+
+  it("requires confirmation and refreshes history after backend cancellation", async () => {
+    renderAt("/my-bookings", "user-jwt");
+    expect(await screen.findByRole("heading", { name: /my bookings/i })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: /cancel booking/i }));
+
+    expect(screen.getByRole("dialog", { name: /confirm cancellation/i })).toBeInTheDocument();
+    expect(services.bookings.cancelBooking).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /confirm cancellation/i }));
+
+    await waitFor(() => {
+      expect(services.bookings.cancelBooking).toHaveBeenCalledWith(confirmedBooking.id);
+      expect(services.bookings.listMyBookings).toHaveBeenCalledTimes(2);
+    });
+    expect(await screen.findByText(/booking cancelled/i)).toBeInTheDocument();
+  });
+
+  it("surfaces API errors without substituting demo behavior", async () => {
+    services.events.listEvents.mockRejectedValue({
+      response: { status: 500, data: { message: "Internal server error" } },
+    });
+    renderAt("/events");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/server could not complete/i);
+    expect(services.events.listEvents).toHaveBeenCalledOnce();
+  });
+
+  it("loads real admin event data and does not report an unavailable archive count as zero", async () => {
+    services.auth.getCurrentUser.mockResolvedValue(admin);
+    renderAt("/admin", "admin-jwt", admin);
+
+    expect(await screen.findByRole("heading", { name: /admin dashboard/i })).toBeInTheDocument();
+    expect(services.events.listEvents).toHaveBeenCalled();
+    expect(screen.getByText(/not available/i)).toBeInTheDocument();
+  });
+
+  it("sends seat additions to the admin API using an integer quantity", async () => {
+    services.auth.getCurrentUser.mockResolvedValue(admin);
+    renderAt("/admin", "admin-jwt", admin);
+    await screen.findByRole("heading", { name: /admin dashboard/i });
+    fireEvent.change(await screen.findByLabelText(new RegExp(`seats to add for ${event.name}`, "i")), {
+      target: { value: "7" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /add seats/i }));
+
+    await waitFor(() => {
+      expect(services.events.addEventSeats).toHaveBeenCalledWith(event.id, 7);
+    });
+    expect(await screen.findByText(/seats added/i)).toBeInTheDocument();
+  });
+});

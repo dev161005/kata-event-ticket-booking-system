@@ -12,6 +12,7 @@ import { connectToDatabase } from "../../src/config/database.js";
 import Booking from "../../src/models/booking.model.js";
 import Event from "../../src/models/event.model.js";
 import User from "../../src/models/user.model.js";
+import { createTestDatabaseUri } from "../helpers/database-uri.js";
 
 let testDatabaseUri;
 
@@ -48,7 +49,10 @@ const hasIndex = (indexes, name, unique = false) =>
   indexes.some((index) => index.name === name && (!unique || index.unique));
 
 beforeAll(async () => {
-  testDatabaseUri = `${inject("mongoBaseUri")}eventbook_models_test`;
+  testDatabaseUri = createTestDatabaseUri(
+    inject("mongoBaseUri"),
+    "eventbook_models_test"
+  );
   await connectToDatabase(testDatabaseUri);
   await Promise.all([User.init(), Event.init(), Booking.init()]);
 });

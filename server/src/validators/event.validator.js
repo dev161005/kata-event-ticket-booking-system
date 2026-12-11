@@ -251,7 +251,11 @@ function parseIsoDate(value, parameter, endOfDay = false) {
     const offset = match[6].replace(":", "");
     const offsetHours = Number(offset.slice(1, 3));
     const offsetMinutes = Number(offset.slice(3, 5));
-    if (offsetHours > 14 || offsetMinutes > 59) {
+    if (
+      offsetHours > 14 ||
+      offsetMinutes > 59 ||
+      (offsetHours === 14 && offsetMinutes !== 0)
+    ) {
       return { error: `Invalid ${parameter}` };
     }
   }

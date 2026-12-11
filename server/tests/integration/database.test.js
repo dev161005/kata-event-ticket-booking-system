@@ -9,10 +9,14 @@ import {
   vi,
 } from "vitest";
 import { connectToDatabase } from "../../src/config/database.js";
+import { createTestDatabaseUri } from "../helpers/database-uri.js";
 let testDatabaseUri;
 
 beforeAll(async () => {
-  testDatabaseUri = `${inject("mongoBaseUri")}eventbook_connection_test`;
+  testDatabaseUri = createTestDatabaseUri(
+    inject("mongoBaseUri"),
+    "eventbook_connection_test"
+  );
 });
 
 afterEach(async () => {

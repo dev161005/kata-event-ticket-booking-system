@@ -14,6 +14,7 @@ import { connectToDatabase } from "../../src/config/database.js";
 import Booking from "../../src/models/booking.model.js";
 import Event from "../../src/models/event.model.js";
 import User from "../../src/models/user.model.js";
+import { createTestDatabaseUri } from "../helpers/database-uri.js";
 
 let testDatabaseUri;
 let eventSequence = 0;
@@ -37,7 +38,10 @@ async function insertEvent(overrides = {}) {
 }
 
 beforeAll(async () => {
-  testDatabaseUri = `${inject("mongoBaseUri")}eventbook_search_test`;
+  testDatabaseUri = createTestDatabaseUri(
+    inject("mongoBaseUri"),
+    "eventbook_search_test"
+  );
   await connectToDatabase(testDatabaseUri);
   await Promise.all([User.init(), Event.init(), Booking.init()]);
 });
