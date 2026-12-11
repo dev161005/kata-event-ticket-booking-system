@@ -54,37 +54,50 @@ Create a production client build with `npm run build:client`.
 ## Project structure
 
 ```text
-client/
-  public/
-  src/
-    assets/
-    components/
-    context/
-    hooks/
-    layouts/
-    pages/
-    routes/
-    services/
-    test/
-    utils/
-    App.jsx
-    index.css
-    main.jsx
-server/
-  src/
-    config/
-    controllers/
-    middleware/
-    models/
-    routes/
-    services/
-    utils/
-    validators/
-    app.js
-    server.js
-  tests/
-    integration/
-    unit/
+eventbook/
+│
+├── client/
+│   ├── public/
+│   ├── src/
+│   │   ├── assets/
+│   │   ├── components/
+│   │   ├── layouts/
+│   │   ├── pages/
+│   │   ├── routes/
+│   │   ├── services/
+│   │   ├── hooks/
+│   │   ├── context/
+│   │   ├── utils/
+│   │   ├── App.jsx
+│   │   ├── main.jsx
+│   │   └── index.css
+│   ├── .env.example
+│   └── package.json
+│
+├── server/
+│   ├── src/
+│   │   ├── config/
+│   │   ├── controllers/
+│   │   ├── services/
+│   │   ├── models/
+│   │   ├── routes/
+│   │   ├── middleware/
+│   │   ├── validators/
+│   │   ├── utils/
+│   │   ├── app.js
+│   │   └── server.js
+│   ├── tests/
+│   │   ├── unit/
+│   │   └── integration/
+│   ├── .env.example
+│   └── package.json
+│
+├── docs/
+│   └── postman/
+│
+├── .gitignore
+├── package.json
+└── README.md
 ```
 
 `client/src` contains the application shell and feature-oriented frontend folders. `server/src/app.js` configures Express middleware and routes; `server/src/server.js` starts the HTTP server. Backend tests are kept separate from application code.
