@@ -39,6 +39,12 @@ const eventSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    timezone: {
+      type: String,
+      default: "UTC",
+      trim: true,
+      maxlength: 100,
+    },
     endDate: {
       type: Date,
       validate: {

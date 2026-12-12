@@ -5,6 +5,10 @@ import { env } from "../config/env.js";
 import Booking from "../models/booking.model.js";
 import Event from "../models/event.model.js";
 import Payment from "../models/payment.model.js";
+import {
+  notifyBookingConfirmed,
+  notifyPaymentFailure,
+} from "./email-notification.service.js";
 
 class PaymentPriceOverflowError extends Error {}
 class PaymentMinimumAmountError extends Error {}
@@ -86,7 +90,17 @@ async function expirePendingPayment(paymentId) {
   } finally {
     await session.endSession();
   }
-  return expired || Payment.findById(paymentId);
+  const expiredPayment = expired || await Payment.findById(paymentId);
+  if (expiredPayment?.status === "EXPIRED") {
+    await notifyPaymentFailure({
+      bookingId: expiredPayment.booking,
+      status: "EXPIRED",
+      reason: "Reservation expired before payment completion",
+    }).catch(() => {
+      console.error("Expired-payment email notification failed");
+    });
+  }
+  return expiredPayment;
 }
 
 async function populatePaymentResult(payment) {
@@ -457,6 +471,12 @@ export async function verifyPayment({
       path: "event",
       select: "name eventDate venue imageUrl imageAlt",
     });
+    await notifyBookingConfirmed({
+      bookingId: result.booking._id,
+      paymentId: razorpayPaymentId,
+    }).catch(() => {
+      console.error("Booking-confirmation email notification failed");
+    });
     return { idempotent: false, ...result };
   }
 
@@ -507,6 +527,15 @@ export async function verifyPayment({
       });
     } finally {
       await session.endSession();
+    }
+    if (payment?.status === "FAILED") {
+      await notifyPaymentFailure({
+        bookingId: payment.booking,
+        status: "FAILED",
+        reason: "Razorpay payment failed",
+      }).catch(() => {
+        console.error("Failed-payment email notification failed");
+      });
     }
   }
 
@@ -725,6 +754,23 @@ export async function handleRazorpayWebhook({ rawBody, signature }) {
     } finally {
       await session.endSession();
     }
+  }
+  const updatedPayment = await Payment.findById(payment._id);
+  if (updatedPayment?.status === "SUCCESS") {
+    await notifyBookingConfirmed({
+      bookingId: updatedPayment.booking,
+      paymentId: updatedPayment.providerPaymentId,
+    }).catch(() => {
+      console.error("Webhook booking-confirmation email notification failed");
+    });
+  } else if (updatedPayment?.status === "FAILED") {
+    await notifyPaymentFailure({
+      bookingId: updatedPayment.booking,
+      status: "FAILED",
+      reason: "Razorpay payment failed",
+    }).catch(() => {
+      console.error("Webhook failed-payment email notification failed");
+    });
   }
   return { processed: true };
 }

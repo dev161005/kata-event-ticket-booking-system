@@ -5,7 +5,6 @@ import {
 } from "../utils/schema-validators.js";
 
 const requiredStringFields = [
-  "eventCode",
   "name",
   "description",
   "venue",
@@ -93,6 +92,12 @@ export function validateCreateEventInput(body) {
   }
 
   const event = {};
+  if (body.eventCode !== undefined) {
+    if (typeof body.eventCode !== "string" || body.eventCode.trim() === "") {
+      return { error: "eventCode must be a non-empty string" };
+    }
+    event.eventCode = body.eventCode.trim();
+  }
   for (const field of requiredStringFields) {
     if (typeof body[field] !== "string" || body[field].trim() === "") {
       return { error: `${field} is required` };

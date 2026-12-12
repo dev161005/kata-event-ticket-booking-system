@@ -1,12 +1,13 @@
 import { Eye, EyeOff, LockKeyhole, Mail, Sparkles, User, UserRoundPlus } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import Button from "../components/Button.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { getApiErrorMessage } from "../utils/apiError.js";
 
 export default function RegisterPage() {
   const { register } = useAuth();
+  const navigate = useNavigate();
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -14,7 +15,6 @@ export default function RegisterPage() {
     confirmPassword: "",
   });
   const [showPassword, setShowPassword] = useState(false);
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const change = (key) => (event) =>
@@ -23,7 +23,6 @@ export default function RegisterPage() {
   const submit = async (event) => {
     event.preventDefault();
     setError("");
-    setMessage("");
     if (!form.name.trim()) return setError("Enter your name.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       return setError("Enter a valid email address.");
@@ -41,13 +40,7 @@ export default function RegisterPage() {
         email: form.email.trim(),
         password: form.password,
       });
-      setMessage("Your account has been created. You can now sign in.");
-      setForm({
-        name: "",
-        email: "",
-        password: "",
-        confirmPassword: "",
-      });
+      navigate("/my-bookings");
     } catch (requestError) {
       setError(
         getApiErrorMessage(requestError, "Unable to create your account.")
@@ -181,11 +174,6 @@ export default function RegisterPage() {
             {error && (
               <p aria-live="polite" className="sm:col-span-2 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700" role="alert">
                 {error}
-              </p>
-            )}
-            {message && (
-              <p aria-live="polite" className="sm:col-span-2 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
-                {message}
               </p>
             )}
 

@@ -136,8 +136,25 @@ Create a production client build with `npm run build:client`.
 | `AUTH_REGISTRATION_RATE_LIMIT_MAX` | `server/.env` | Maximum registration attempts per IP in the registration window; defaults to `5`. |
 | `AUTH_REGISTRATION_RATE_LIMIT_WINDOW_MS` | `server/.env` | Registration fixed-window duration in milliseconds; defaults to `3600000` (1 hour). |
 | `PAYMENT_RESERVATION_EXPIRY_MS` | `server/.env` | Pending demo-payment reservation lifetime in milliseconds; defaults to `900000` (15 minutes). |
+| `EMAIL_ENABLED` | `server/.env` | Enables SMTP notification delivery; defaults to `false`. |
+| `EMAIL_HOST` | `server/.env` | SMTP server hostname. |
+| `EMAIL_PORT` | `server/.env` | SMTP port; defaults to `587`. |
+| `EMAIL_SECURE` | `server/.env` | Uses implicit TLS when `true`; defaults to `false`. |
+| `EMAIL_USER` | `server/.env` | SMTP account username. |
+| `EMAIL_PASSWORD` | `server/.env` | SMTP account password; never expose this to the client. |
+| `EMAIL_FROM` | `server/.env` | Sender name and address. |
+| `EMAIL_RETRY_LIMIT` | `server/.env` | Maximum delivery attempts; defaults to `3`. |
+| `ADMIN_NOTIFICATION_EMAILS` | `server/.env` | Optional comma-separated authorized administrator notification addresses. |
 
 The committed `.env.example` files contain no account credentials. Change local values as appropriate, keep real `.env` files private, and never paste connection strings or JWT secrets into documentation or issue reports. `VITE_API_URL` is bundled into the frontend at build time and must point to the matching API deployment.
+
+## Email notifications
+
+Email delivery uses Nodemailer and remains disabled by default. Set `EMAIL_ENABLED=true` only after configuring an approved SMTP account in `server/.env`. SMTP credentials are server-only and are never returned to React or included in `VITE_*` variables.
+
+The server stores notification jobs in MongoDB with unique idempotency keys. It retries temporary SMTP failures up to `EMAIL_RETRY_LIMIT`, marks permanent or exhausted delivery as `FAILED`, and marks an email `SENT` only after SMTP accepts the recipient. Booking confirmation and admin notification emails are queued after server-side payment confirmation; repeated verification and webhook events cannot create duplicate logs or delivery.
+
+Cancellation notifications are queued only after the transaction successfully changes a booking to `cancelled`. Reminders use database-backed confirmed-booking state and persistent `reminder24SentAt` / `reminder2SentAt` timestamps, so cancellation and server restarts prevent duplicate delivery. Event date display uses the event's IANA `timezone` field, which defaults to `UTC`.
 
 ## Demo accounts
 
@@ -149,6 +166,22 @@ Use these sample accounts only in a demo or local database where the accounts ha
 | Admin | `admin@gmail.com` | `admin@123` |
 
 Public registration always creates a normal user. An administrator account must be provisioned in the database by an authorized administrator or database operator; do not add admin selection to public registration.
+
+For a disposable local/demo database, set `DEMO_ADMIN_EMAIL` and `DEMO_ADMIN_PASSWORD` in `server/.env`, enable `ALLOW_DEMO_SEED=true`, and set `DEMO_DATABASE_CONFIRMED=true`, then run:
+
+```sh
+npm run seed:demo-admin
+```
+
+The provisioning script only permits local test/dev/demo databases or an explicitly confirmed demo database. It updates an existing account's password and role or creates the account. Use it only for disposable local/demo data.
+
+To replace all existing event codes with newly generated unique codes in a local/demo database, run:
+
+```sh
+npm run migrate:event-codes
+```
+
+The migration is guarded by `ALLOW_DEMO_SEED=true` and `DEMO_DATABASE_CONFIRMED=true` for local databases. Existing bookings and event IDs remain unchanged.
 
 ## Project structure
 
@@ -218,7 +251,7 @@ The `User`, `Event`, and `Booking` schemas live in `server/src/models`. They use
 
 ## Authentication
 
-- `POST /api/auth/register` creates a regular user and stores a bcryptjs password hash (12 salt rounds); client-supplied roles are ignored.
+- `POST /api/auth/register` creates a regular user and stores a bcryptjs password hash (12 salt rounds); it also returns the signed JWT and safe user profile so the new account is signed in immediately. Client-supplied roles are ignored.
 - `POST /api/auth/login` verifies the password and returns a signed JWT and safe user profile. Tokens use `JWT_SECRET` and `JWT_EXPIRES_IN`.
 - `GET /api/auth/me` requires a Bearer token and returns the current database-verified user.
 
@@ -374,6 +407,7 @@ Client tests mock the API service boundary for deterministic interaction checks.
 ## Important business rules
 
 - Public registration always creates a regular user; administrators are provisioned by an authorized database operator.
+- Event codes are generated automatically and are unique per event; administrators cannot change event codes during creation or editing.
 - Only non-archived future events with enough available seats can be booked.
 - Event and booking money fields are non-negative safe integers in paise.
 - A booking snapshots the ticket price at booking time; later event-price edits do not rewrite booking history.

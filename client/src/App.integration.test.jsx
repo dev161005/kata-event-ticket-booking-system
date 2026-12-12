@@ -141,6 +141,9 @@ describe("API-integrated frontend", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /^sign in$/i }));
 
+    expect(await screen.findByRole("heading", { name: /discover.*book.*amazing events/i })).toBeInTheDocument();
+    window.history.pushState({}, "", "/my-bookings");
+    fireEvent.popState(window);
     expect(await screen.findByRole("heading", { name: /my bookings/i })).toBeInTheDocument();
     expect(await screen.findByText(confirmedBooking.eventName)).toBeInTheDocument();
     expect(services.auth.login).toHaveBeenCalledWith({

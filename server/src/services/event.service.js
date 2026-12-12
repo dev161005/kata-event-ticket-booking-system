@@ -1,10 +1,11 @@
+import crypto from "node:crypto";
 import Event from "../models/event.model.js";
 import { findEventImage, getCategoryFallback, isValidImageUrl } from "./event-image.service.js";
 
 const visibleEventFilter = { isArchived: { $ne: true } };
 
 export async function createEvent(eventData, adminId) {
-  try {
+  const createOnce = async (eventCode) => {
     let image = null;
     if (!isValidImageUrl(eventData.imageUrl)) {
       image = process.env.VITEST
@@ -23,15 +24,29 @@ export async function createEvent(eventData, adminId) {
     }
     const event = await Event.create({
       ...eventData,
+      eventCode,
       ...image,
       availableSeats: eventData.totalSeats,
       createdBy: adminId,
     });
     return { event };
-  } catch (error) {
-    if (error?.code === 11000) {
-      return { conflict: true };
+  };
+
+  try {
+    if (eventData.eventCode) {
+      return { event: (await createOnce(eventData.eventCode)).event };
     }
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const code = `EVT-${crypto.randomBytes(6).toString("hex").toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
+      try {
+        return await createOnce(code);
+      } catch (error) {
+        if (error?.code !== 11000) throw error;
+      }
+    }
+    return { conflict: true };
+  } catch (error) {
+    if (error?.code === 11000) return { conflict: true };
     console.error("Event image or persistence setup failed", error);
     throw error;
   }

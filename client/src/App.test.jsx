@@ -117,6 +117,12 @@ function signInAs(email = user.email) {
   fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
 }
 
+async function openMyBookingsAfterSignIn() {
+  await screen.findByRole("heading", { name: /discover.*book.*amazing events/i });
+  window.history.pushState({}, "", "/my-bookings");
+  fireEvent.popState(window);
+}
+
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
@@ -141,7 +147,7 @@ beforeEach(() => {
   apiBookings = [confirmedBooking, cancelledBooking];
 
   services.auth.getCurrentUser.mockResolvedValue(user);
-  services.auth.register.mockResolvedValue(user);
+  services.auth.register.mockResolvedValue({ token: "jwt-user", user });
   services.events.listEvents.mockImplementation(async (params = {}) => {
     let filtered = [...apiEvents];
     if (params.search) {
@@ -456,6 +462,14 @@ describe("API-backed accounts and bookings", () => {
     expect(screen.getByRole("button", { name: /show password/i })).toBeInTheDocument();
   });
 
+  it("shows the homepage immediately after any successful sign-in", async () => {
+    renderAt("/login");
+    signInAs();
+
+    expect(await screen.findByRole("heading", { name: /discover.*book.*amazing events/i })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/");
+  });
+
   it("renders accessible registration fields and password confirmation", () => {
     renderAt("/register");
 
@@ -496,21 +510,21 @@ describe("API-backed accounts and bookings", () => {
     expect(services.auth.register).not.toHaveBeenCalled();
   });
 
-  it("registers through the backend without accepting a client-selected role", async () => {
+  it("registers through the backend and signs the new user in automatically", async () => {
     renderAt("/register");
     fireEvent.change(screen.getByLabelText(/^name$/i), { target: { value: "Taylor Example" } });
     fireEvent.change(screen.getByLabelText(/^email$/i), { target: { value: user.email } });
     fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: "private-password" } });
     fireEvent.change(screen.getByLabelText(/confirm password/i), { target: { value: "private-password" } });
     fireEvent.click(screen.getByRole("button", { name: /create account/i }));
-    expect(await screen.findByText(/your account has been created/i)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /my bookings/i })).toBeInTheDocument();
     expect(services.auth.register).toHaveBeenCalledWith({
       name: "Taylor Example",
       email: user.email,
       password: "private-password",
     });
     expect(services.auth.register.mock.calls[0][0]).not.toHaveProperty("role");
-    expect(sessionStorage.getItem("eventbook.authToken")).toBeNull();
+    expect(sessionStorage.getItem("eventbook.authToken")).toBe("jwt-user");
   });
 
   it("redirects unauthenticated users from protected pages to login", async () => {
@@ -522,6 +536,7 @@ describe("API-backed accounts and bookings", () => {
   it("keeps cancelled bookings visible after backend sign-in", async () => {
     renderAt("/login");
     signInAs();
+    await openMyBookingsAfterSignIn();
     expect(await screen.findByRole("heading", { name: /my bookings/i })).toBeInTheDocument();
     expect(await screen.findByText(/cancelled/i)).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /view details/i })).toHaveLength(2);
@@ -534,6 +549,7 @@ describe("API-backed accounts and bookings", () => {
   it("opens Razorpay checkout instead of creating a confirmed booking directly", async () => {
     renderAt("/login");
     signInAs();
+    await openMyBookingsAfterSignIn();
     await screen.findByRole("heading", { name: /my bookings/i });
     fireEvent.click(screen.getAllByRole("link", { name: /browse events/i })[0]);
     fireEvent.click(await screen.findByRole("link", { name: event.name }));
@@ -575,19 +591,56 @@ describe("API-backed accounts and bookings", () => {
     );
   });
 
+  it("refreshes a pending Razorpay payment status until the booking is confirmed", async () => {
+    sessionStorage.setItem("eventbook.authToken", "test-token");
+    services.auth.getCurrentUser.mockResolvedValue(user);
+    services.payments.getPayment
+      .mockResolvedValueOnce({
+        payment: {
+          id: "507f1f77bcf86cd799439017",
+          paymentId: "507f1f77bcf86cd799439017",
+          amount: 250000,
+          status: "PENDING",
+          expiresAt: "2030-01-08T19:15:00.000Z",
+        },
+        booking: confirmedBooking,
+      })
+      .mockResolvedValueOnce({
+        payment: {
+          id: "507f1f77bcf86cd799439017",
+          paymentId: "507f1f77bcf86cd799439017",
+          amount: 250000,
+          status: "SUCCESS",
+          providerPaymentId: "pay_mock_1",
+        },
+        booking: confirmedBooking,
+      });
+
+    renderAt("/payment/success/507f1f77bcf86cd799439017");
+    expect(await screen.findByRole("heading", { name: /payment pending/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /refresh payment status/i }));
+
+    expect(await screen.findByRole("heading", { name: /booking confirmed/i })).toBeInTheDocument();
+    expect(screen.getByText(/Razorpay payment: pay_mock_1/i)).toBeInTheDocument();
+  });
+
   it("shows booking details and hides cancellation for a cancelled booking", async () => {
     renderAt("/login");
     signInAs();
+    await openMyBookingsAfterSignIn();
     await screen.findByRole("heading", { name: /my bookings/i });
     fireEvent.click(await screen.findByRole("link", { name: new RegExp(`view details for ${foodEvent.name}`, "i") }));
     expect(await screen.findByRole("heading", { name: /booking details/i })).toBeInTheDocument();
     expect(screen.getByText(/cancelled/i)).toBeInTheDocument();
+    expect(screen.getByText(user.email)).toBeInTheDocument();
+    expect(screen.getByText(/confirmation and cancellation emails/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /cancel booking/i })).not.toBeInTheDocument();
   });
 
   it("confirms cancellation through the API and keeps the booking in history", async () => {
     renderAt("/login");
     signInAs();
+    await openMyBookingsAfterSignIn();
     await screen.findByRole("heading", { name: /my bookings/i });
     fireEvent.click(await screen.findByRole("button", { name: /cancel booking/i }));
     expect(screen.getByRole("dialog", { name: /confirm cancellation/i })).toBeInTheDocument();
@@ -610,6 +663,18 @@ describe("API-backed administration", () => {
     expect(screen.getByRole("link", { name: /manage events/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /add new event/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /seat management/i })).toBeInTheDocument();
+  });
+
+  it("keeps the desktop admin sidebar fixed while the workspace scrolls", async () => {
+    renderAt("/login");
+    signInAs(admin.email);
+
+    await screen.findByRole("heading", { name: /admin dashboard/i });
+    const sidebar = screen.getByRole("complementary");
+    const workspace = sidebar.nextElementSibling;
+
+    expect(sidebar).toHaveClass("fixed", "inset-y-0", "lg:fixed", "lg:h-screen");
+    expect(workspace).toHaveClass("lg:ml-72");
   });
 
   it("allows an administrator account to open event management", async () => {
@@ -635,7 +700,9 @@ describe("API-backed administration", () => {
     signInAs(admin.email);
     await screen.findByRole("heading", { name: /admin dashboard/i });
     fireEvent.click(screen.getByRole("link", { name: /create event/i }));
-    fireEvent.change(screen.getByLabelText(/event code/i), { target: { value: "TEST-2030" } });
+    const generatedCode = screen.getByLabelText(/event code/i);
+    expect(generatedCode).toHaveAttribute("readonly");
+    expect(generatedCode.value).toMatch(/^EVT-[A-Z0-9-]+$/);
     fireEvent.change(screen.getByLabelText(/event name/i), { target: { value: "Test Garden Concert" } });
     fireEvent.change(screen.getByLabelText(/description/i), { target: { value: "A small outdoor concert." } });
     fireEvent.change(screen.getByLabelText(/venue/i), { target: { value: "Garden Hall" } });
@@ -645,7 +712,7 @@ describe("API-backed administration", () => {
     fireEvent.click(screen.getByRole("button", { name: /save event/i }));
     await screen.findByRole("heading", { name: /admin dashboard/i });
     expect(services.events.createEvent).toHaveBeenCalledWith(expect.objectContaining({
-      eventCode: "TEST-2030",
+      eventCode: expect.stringMatching(/^EVT-[A-Z0-9-]+$/),
       price: 4250,
       totalSeats: 100,
     }));
@@ -687,6 +754,7 @@ describe("API-backed administration", () => {
   it("prevents a regular user from accessing the admin dashboard", async () => {
     renderAt("/login");
     signInAs();
+    await openMyBookingsAfterSignIn();
     await screen.findByRole("heading", { name: /my bookings/i });
     window.history.pushState({}, "", "/admin");
     fireEvent.popState(window);

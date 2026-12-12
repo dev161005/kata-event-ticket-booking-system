@@ -15,7 +15,7 @@ export async function registerUser({ name, email, password }) {
       role: "user",
     });
 
-    return { user };
+    return { user, token: generateAuthToken(user) };
   } catch (error) {
     if (error?.code === 11000) {
       return { duplicate: true };

@@ -1,6 +1,8 @@
 import mongoose from "mongoose";
 import Booking from "../models/booking.model.js";
 import Event from "../models/event.model.js";
+import Payment from "../models/payment.model.js";
+import { notifyBookingCancelled } from "./email-notification.service.js";
 
 class BookingPriceOverflowError extends Error {}
 class BookingCancellationConflictError extends Error {}
@@ -211,6 +213,17 @@ export async function cancelUserBooking(bookingId, userId) {
     return booking.status === "confirmed"
       ? { conflict: true }
       : { alreadyCancelled: true };
+  }
+
+  if (cancellationResult?.booking) {
+    const payment = await Payment.findOne({ booking: cancellationResult.booking._id })
+      .select("status");
+    await notifyBookingCancelled({
+      bookingId: cancellationResult.booking._id,
+      paymentStatus: payment?.status,
+    }).catch(() => {
+      console.error("Booking-cancellation email notification failed");
+    });
   }
 
   return cancellationResult;

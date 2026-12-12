@@ -139,8 +139,8 @@ describe("AuthContext", () => {
     expect(authService.getCurrentUser).toHaveBeenCalledTimes(2);
   });
 
-  it("registers without assigning the profile as the authenticated user", async () => {
-    authService.register.mockResolvedValue(user);
+  it("registers and automatically stores the returned session", async () => {
+    authService.register.mockResolvedValue({ token: "new-registration-jwt", user });
     renderAuth();
 
     fireEvent.click(screen.getByRole("button", { name: "Register" }));
@@ -150,7 +150,7 @@ describe("AuthContext", () => {
       email: "taylor@example.test",
       password: "secret-password",
     }));
-    expect(screen.getByText("Signed out")).toBeInTheDocument();
-    expect(sessionStorage.getItem("eventbook.authToken")).toBeNull();
+    expect(await screen.findByText(user.email)).toBeInTheDocument();
+    expect(sessionStorage.getItem("eventbook.authToken")).toBe("new-registration-jwt");
   });
 });

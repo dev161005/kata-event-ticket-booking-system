@@ -29,10 +29,7 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       const user = await login(email.trim(), password);
-      const destination =
-        location.state?.from?.pathname ||
-        (user.role === "admin" ? "/admin" : "/my-bookings");
-      navigate(destination, { replace: true });
+      navigate(user.role === "admin" ? "/admin" : "/", { replace: true });
     } catch (requestError) {
       setError(
         getApiErrorMessage(

@@ -21,7 +21,7 @@ export default function AdminSidebar({ open, onClose }) {
         />
       )}
       <aside
-        className={`${open ? "translate-x-0" : "-translate-x-full"} fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-[#17142f] px-5 py-6 text-white transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0`}
+        className={`${open ? "translate-x-0" : "-translate-x-full"} fixed inset-y-0 left-0 z-50 flex w-72 flex-col overflow-y-auto bg-[#17142f] px-5 py-6 text-white transition-transform lg:fixed lg:h-screen lg:translate-x-0`}
       >
         <div className="flex items-center justify-between">
           <Link aria-label="EventBook admin home" className="flex items-center gap-3" to="/admin">

@@ -160,6 +160,11 @@ describe("POST /api/auth/register", () => {
       },
     });
     expect(response.body.user).not.toHaveProperty("password");
+    expect(response.body.token).toEqual(expect.any(String));
+    expect(decodeJwtPayload(response.body.token)).toMatchObject({
+      sub: response.body.user.id,
+      role: "user",
+    });
 
     const storedUser = await User.findOne({ email: "morgan@example.com" }).select(
       "+password"

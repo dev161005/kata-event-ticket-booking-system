@@ -5,6 +5,7 @@ import StatusBadge from "../components/StatusBadge.jsx";
 import { cancelBooking, getBooking } from "../services/bookingService.js";
 import { getApiErrorMessage } from "../utils/apiError.js";
 import { formatDate, formatPrice } from "../utils/format.js";
+import { useAuth } from "../context/AuthContext.jsx";
 
 export default function BookingDetailsPage() {
   const { id } = useParams();
@@ -14,6 +15,7 @@ export default function BookingDetailsPage() {
   const [notice, setNotice] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const { user } = useAuth();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -82,6 +84,13 @@ export default function BookingDetailsPage() {
           <div><dt className="text-sm text-slate-500">Original price per ticket</dt><dd className="mt-1 font-semibold text-slate-900">{formatPrice(booking.pricePerTicket)}</dd></div>
           <div><dt className="text-sm text-slate-500">Total</dt><dd className="mt-1 font-semibold text-slate-900">{formatPrice(booking.totalPrice)}</dd></div>
           <div><dt className="text-sm text-slate-500">Booking date</dt><dd className="mt-1 font-semibold text-slate-900">{formatDate(booking.bookingDate)}</dd></div>
+          {user?.email && (
+            <div className="sm:col-span-2">
+              <dt className="text-sm text-slate-500">Booking communication email</dt>
+              <dd className="mt-1 font-semibold text-slate-900">{user.email}</dd>
+              <p className="mt-1 text-xs text-slate-500">Confirmation and cancellation emails are sent only after the backend confirms the state change.</p>
+            </div>
+          )}
         </dl>
         {notice && <p aria-live="polite" className="mt-4 text-sm text-emerald-700">{notice}</p>}
         {error && <p aria-live="polite" role="alert" className="mt-4 text-sm text-rose-700">{error}</p>}

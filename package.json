@@ -14,7 +14,9 @@
     "test": "npm run test:server && npm run test:client",
     "test:server": "npm run test --workspace server",
     "test:client": "npm run test --workspace client",
-    "seed:events": "npm run seed:events --workspace server"
+    "seed:events": "npm run seed:events --workspace server",
+    "seed:demo-admin": "npm run seed:demo-admin --workspace server",
+    "migrate:event-codes": "npm run migrate:event-codes --workspace server"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

@@ -7,7 +7,9 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "test": "vitest run",
-    "seed:events": "node src/scripts/seed-events.js"
+    "seed:events": "node src/scripts/seed-events.js",
+    "seed:demo-admin": "node src/scripts/seed-demo-admin.js",
+    "migrate:event-codes": "node src/scripts/migrate-event-codes.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -16,6 +18,7 @@
     "express": "^5.1.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.13.4",
+    "nodemailer": "^10.6.6",
     "razorpay": "^2.9.8"
   },
   "devDependencies": {

@@ -39,8 +39,16 @@ export async function register(req, res) {
       success: true,
       message: "Registration successful",
       user: toSafeUser(result.user),
+      token: result.token,
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof JwtConfigurationError) {
+      console.error("JWT authentication configuration is invalid");
+      return res.status(500).json({
+        success: false,
+        message: "Authentication is not configured",
+      });
+    }
     return respondInternalError(res, "User registration failed");
   }
 }

@@ -11,6 +11,16 @@ function toLocalDateTime(value) {
   return local.toISOString().slice(0, 16);
 }
 
+function generateEventCode() {
+  const webCrypto = globalThis.crypto;
+  const random = webCrypto?.getRandomValues
+    ? Array.from(webCrypto.getRandomValues(new Uint8Array(4)), (byte) =>
+        byte.toString(16).padStart(2, "0")
+      ).join("").toUpperCase()
+    : Math.random().toString(36).slice(2, 10).toUpperCase();
+  return `EVT-${random}-${Date.now().toString(36).toUpperCase()}`;
+}
+
 const emptyForm = {
   eventCode: "",
   name: "",
@@ -30,7 +40,9 @@ export default function AdminEventFormPage() {
   const { id } = useParams();
   const editing = Boolean(id);
   const navigate = useNavigate();
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState(() =>
+    editing ? emptyForm : { ...emptyForm, eventCode: generateEventCode() }
+  );
   const [loading, setLoading] = useState(editing);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -110,7 +122,6 @@ export default function AdminEventFormPage() {
     setError("");
     const pricePaise = Math.round(Number(form.price) * 100);
     const seats = Number(form.totalSeats);
-    if (!form.eventCode.trim() && !editing) return setError("Enter an event code.");
     if (!form.name.trim() || !form.description.trim() || !form.venue.trim()) return setError("Complete all event details.");
     if (!form.eventDate || new Date(form.eventDate) <= new Date()) return setError("Choose a future event date and time.");
     if (!Number.isSafeInteger(pricePaise) || pricePaise < 0) return setError("Enter a valid ticket price in rupees.");
@@ -135,7 +146,7 @@ export default function AdminEventFormPage() {
           } : {}),
         }
       : {
-          eventCode: form.eventCode.trim(),
+            eventCode: form.eventCode,
           name: form.name.trim(),
           description: form.description.trim(),
           venue: form.venue.trim(),
@@ -176,7 +187,13 @@ export default function AdminEventFormPage() {
         <form className="mt-7 grid gap-4 sm:grid-cols-2" noValidate onSubmit={submit}>
           {!editing && <div>
             <label className="mb-1.5 block text-sm font-semibold text-slate-700" htmlFor="event-code">Event code</label>
-            <input className="form-control" id="event-code" onChange={change("eventCode")} value={form.eventCode} />
+            <input
+              className="form-control bg-slate-50 font-mono"
+              id="event-code"
+              readOnly
+              value={form.eventCode}
+            />
+            <p className="mt-1 text-xs text-slate-500">Generated automatically. Event codes are unique and cannot be changed.</p>
           </div>}
           <div>
             <label className="mb-1.5 block text-sm font-semibold text-slate-700" htmlFor="event-name">Event name</label>

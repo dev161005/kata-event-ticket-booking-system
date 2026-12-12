@@ -10,7 +10,7 @@ export default function AdminLayout() {
   return (
     <div className="min-h-screen bg-[#f7f5fb] lg:flex">
       <AdminSidebar open={open} onClose={() => setOpen(false)} />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 lg:ml-72">
         <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between border-b border-violet-100 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
           <button
             aria-label="Open admin navigation"

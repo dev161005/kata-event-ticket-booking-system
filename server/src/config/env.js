@@ -62,6 +62,36 @@ export const env = {
   get viteRazorpayKeyId() {
     return process.env.VITE_RAZORPAY_KEY_ID;
   },
+  get emailEnabled() {
+    return String(process.env.EMAIL_ENABLED || "false").toLowerCase() === "true";
+  },
+  get emailHost() {
+    return process.env.EMAIL_HOST || "";
+  },
+  get emailPort() {
+    return parsePositiveInteger(process.env.EMAIL_PORT, 587);
+  },
+  get emailSecure() {
+    return String(process.env.EMAIL_SECURE || "false").toLowerCase() === "true";
+  },
+  get emailUser() {
+    return process.env.EMAIL_USER || "";
+  },
+  get emailPassword() {
+    return process.env.EMAIL_PASSWORD || "";
+  },
+  get emailFrom() {
+    return process.env.EMAIL_FROM || "EventBook <no-reply@eventbook.local>";
+  },
+  get emailRetryLimit() {
+    return parsePositiveInteger(process.env.EMAIL_RETRY_LIMIT, 3);
+  },
+  get adminNotificationEmails() {
+    return (process.env.ADMIN_NOTIFICATION_EMAILS || "")
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean);
+  },
 };
 
 function parsePositiveInteger(value, fallback) {

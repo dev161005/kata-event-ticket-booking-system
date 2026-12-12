@@ -56,6 +56,12 @@ const bookingSchema = new mongoose.Schema(
       default: "confirmed",
       index: true,
     },
+    reminder24SentAt: {
+      type: Date,
+    },
+    reminder2SentAt: {
+      type: Date,
+    },
   },
   { timestamps: true }
 );

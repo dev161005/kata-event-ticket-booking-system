@@ -14,7 +14,7 @@ Phase 14 completes the repository delivery pass after the Razorpay Test Mode imp
 | Check | Result |
 | --- | --- |
 | Backend suite (`npm run test:server`) | **241 passed, 11 test files** |
-| Frontend suite (`npm run test:client`) | **67 passed, 8 test files** |
+| Frontend suite (`npm run test:client`) | **68 passed, 8 test files** |
 | Production client build (`npm run build:client`) | **Passed; 1692 modules transformed** |
 
 The backend suite uses the isolated MongoDB replica-set test environment. The frontend suite uses Vitest and React Testing Library. The production build was generated from the current workspace.

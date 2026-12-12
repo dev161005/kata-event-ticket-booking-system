@@ -17,7 +17,7 @@ describe("authService API contract", () => {
 
   it("registers without sending a client-selected role", async () => {
     const user = { id: "user-1", email: "taylor@example.test", role: "user" };
-    api.post.mockResolvedValue({ data: { success: true, user } });
+    api.post.mockResolvedValue({ data: { success: true, token: "registration-jwt", user } });
 
     await expect(
       register({
@@ -25,7 +25,7 @@ describe("authService API contract", () => {
         email: "taylor@example.test",
         password: "password-123",
       })
-    ).resolves.toEqual(user);
+    ).resolves.toEqual({ token: "registration-jwt", user });
 
     expect(api.post).toHaveBeenCalledWith("/auth/register", {
       name: "Taylor",

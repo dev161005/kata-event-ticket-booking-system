@@ -180,7 +180,8 @@ export function isSafeSeedDatabase(uri) {
       process.env.DEMO_DATABASE_CONFIRMED === "true" &&
       host.includes("mongodb.net");
     if (explicitlyConfirmedRemoteDatabase) return true;
-    return localHost && isolatedName;
+    return localHost &&
+      (isolatedName || process.env.DEMO_DATABASE_CONFIRMED === "true");
   } catch {
     return false;
   }

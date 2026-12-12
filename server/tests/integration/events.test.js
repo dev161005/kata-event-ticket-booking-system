@@ -149,7 +149,6 @@ describe("POST /api/events", () => {
   });
 
   it.each([
-    ["eventCode"],
     ["name"],
     ["description"],
     ["venue"],
@@ -214,6 +213,29 @@ describe("POST /api/events", () => {
 
     expect(first.status).toBe(201);
     expect(duplicate.status).toBe(409);
+  });
+
+  it("generates a unique eventCode when the admin does not supply one", async () => {
+    const admin = await createAuthContext("admin");
+    const firstBody = eventBody();
+    const secondBody = eventBody();
+    delete firstBody.eventCode;
+    delete secondBody.eventCode;
+
+    const first = await requestAs(
+      request(app).post("/api/events"),
+      admin.token
+    ).send(firstBody);
+    const second = await requestAs(
+      request(app).post("/api/events"),
+      admin.token
+    ).send(secondBody);
+
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    expect(first.body.event.eventCode).toMatch(/^EVT-[A-Z0-9-]+$/);
+    expect(second.body.event.eventCode).toMatch(/^EVT-[A-Z0-9-]+$/);
+    expect(first.body.event.eventCode).not.toBe(second.body.event.eventCode);
   });
 });
 

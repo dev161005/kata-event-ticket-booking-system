@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getPayment } from "../services/paymentService.js";
 import { getApiErrorMessage } from "../utils/apiError.js";
@@ -9,26 +9,58 @@ export default function PaymentPage() {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadPayment = useCallback(async (signal) => {
+    try {
+      const response = await getPayment(paymentId, { signal });
+      setResult(response);
+      setError("");
+    } catch (requestError) {
+      if (
+        requestError.name !== "CanceledError" &&
+        requestError.name !== "AbortError"
+      ) {
+        setError(
+          getApiErrorMessage(requestError, "Unable to load this payment.")
+        );
+      }
+    } finally {
+      if (!signal?.aborted) {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    }
+  }, [paymentId]);
 
   useEffect(() => {
     const controller = new AbortController();
-    getPayment(paymentId, { signal: controller.signal })
-      .then(setResult)
-      .catch((requestError) => {
-        if (
-          requestError.name !== "CanceledError" &&
-          requestError.name !== "AbortError"
-        ) {
-          setError(
-            getApiErrorMessage(requestError, "Unable to load this payment.")
-          );
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
+    loadPayment(controller.signal);
     return () => controller.abort();
-  }, [paymentId]);
+  }, [loadPayment]);
+
+  useEffect(() => {
+    if (
+      !result?.payment ||
+      !["PENDING", "AUTHORIZED"].includes(result.payment.status)
+    ) {
+      return undefined;
+    }
+    const controller = new AbortController();
+    const interval = window.setInterval(() => {
+      loadPayment(controller.signal);
+    }, 3000);
+    return () => {
+      window.clearInterval(interval);
+      controller.abort();
+    };
+  }, [loadPayment, result?.payment?.status]);
+
+  const refreshPayment = () => {
+    setRefreshing(true);
+    const controller = new AbortController();
+    loadPayment(controller.signal);
+  };
 
   if (loading) {
     return (
@@ -53,7 +85,7 @@ export default function PaymentPage() {
   const success = payment?.status === "SUCCESS";
   const authorized = payment?.status === "AUTHORIZED";
   const failed = ["FAILED", "EXPIRED"].includes(payment?.status);
-  const refund = ["REFUND_PENDING", "REFUND_PENDING", "REFUNDED"].includes(
+  const refund = ["REFUND_PENDING", "REFUNDED"].includes(
     payment?.status
   );
 
@@ -73,6 +105,10 @@ export default function PaymentPage() {
             </p>
             <p className="mt-2 text-lg font-bold text-slate-900">
               {formatPrice(payment.amount)}
+            </p>
+            <p className="mt-3 text-sm text-violet-700" role="status">
+              Confirmation and payment email notifications are being prepared.
+              Delivery is not confirmed until accepted by the email provider.
             </p>
             {booking?.eventDate && (
               <p className="mt-2 text-sm text-slate-500">
@@ -102,6 +138,14 @@ export default function PaymentPage() {
             <p className="mt-3 text-slate-600">
               This authorization is not confirmed until Razorpay reports a captured payment.
             </p>
+            <button
+              className="mt-7 min-h-12 rounded-xl border border-violet-200 bg-white px-5 font-bold text-brand-700 disabled:opacity-60"
+              disabled={refreshing}
+              onClick={refreshPayment}
+              type="button"
+            >
+              {refreshing ? "Refreshing…" : "Refresh payment status"}
+            </button>
           </>
         ) : failed ? (
           <>
@@ -160,8 +204,16 @@ export default function PaymentPage() {
               Payment pending
             </h1>
             <p className="mt-3 text-slate-600">
-              Complete checkout in the Razorpay Test interface.
+              We are checking the Razorpay result. Do not close this page until the status changes.
             </p>
+            <button
+              className="mt-7 min-h-12 rounded-xl border border-violet-200 bg-white px-5 font-bold text-brand-700 disabled:opacity-60"
+              disabled={refreshing}
+              onClick={refreshPayment}
+              type="button"
+            >
+              {refreshing ? "Refreshing…" : "Refresh payment status"}
+            </button>
           </>
         )}
       </div>

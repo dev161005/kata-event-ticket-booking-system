@@ -51,7 +51,8 @@ The API source is the Express route/controller/validator implementation. Payment
     "role": "user",
     "createdAt": "2027-01-01T00:00:00.000Z",
     "updatedAt": "2027-01-01T00:00:00.000Z"
-  }
+  },
+  "token": "SIGNED_JWT"
 }
 ```
 
@@ -166,7 +167,7 @@ Unknown query parameters are rejected. Sorting has a stable ascending `_id` tie-
 }
 ```
 
-- **Validation:** Required non-empty text fields; future event date; non-negative safe integer `price` in paise; positive safe integer `totalSeats`. Initial `availableSeats` equals `totalSeats`. `createdBy`, archive fields, and available seats are server-controlled.
+- **Validation:** Required non-empty text fields; future event date; non-negative safe integer `price` in paise; positive safe integer `totalSeats`. `eventCode` is optional; when omitted, the server generates a cryptographically random unique code. Initial `availableSeats` equals `totalSeats`. `createdBy`, archive fields, and available seats are server-controlled.
 - **Success (`201`):** `{ "success": true, "event": <created event document> }`.
 - **Common errors:** `400` invalid body; `401` missing/invalid token; `403` non-admin; `409` duplicate `eventCode`; `500` creation failure.
 

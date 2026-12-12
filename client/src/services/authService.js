@@ -6,7 +6,7 @@ export async function register(credentials) {
     email: credentials.email,
     password: credentials.password,
   });
-  return data.user;
+  return { token: data.token, user: data.user };
 }
 
 export async function login(credentials) {
