@@ -38,6 +38,30 @@ export const env = {
       60 * 60 * 1000
     );
   },
+  get paymentReservationExpiryMs() {
+    return parsePositiveInteger(
+      process.env.PAYMENT_RESERVATION_EXPIRY_MS,
+      15 * 60 * 1000
+    );
+  },
+  get paymentProvider() {
+    return process.env.PAYMENT_PROVIDER || "razorpay";
+  },
+  get paymentMode() {
+    return process.env.PAYMENT_MODE || "test";
+  },
+  get razorpayKeyId() {
+    return process.env.RAZORPAY_KEY_ID;
+  },
+  get razorpayKeySecret() {
+    return process.env.RAZORPAY_KEY_SECRET;
+  },
+  get razorpayWebhookSecret() {
+    return process.env.RAZORPAY_WEBHOOK_SECRET;
+  },
+  get viteRazorpayKeyId() {
+    return process.env.VITE_RAZORPAY_KEY_ID;
+  },
 };
 
 function parsePositiveInteger(value, fallback) {
@@ -78,5 +102,24 @@ export function validateEnvironment() {
     } catch {
       throw new Error("CLIENT_URL must contain valid HTTP or HTTPS origins");
     }
+  }
+
+  if (env.paymentProvider !== "razorpay") {
+    throw new Error("PAYMENT_PROVIDER must be razorpay");
+  }
+  if (env.paymentMode !== "test") {
+    throw new Error("PAYMENT_MODE must be test");
+  }
+  if (!env.razorpayKeyId?.trim()) {
+    throw new Error("RAZORPAY_KEY_ID is required for Razorpay test mode");
+  }
+  if (!env.razorpayKeySecret?.trim()) {
+    throw new Error("RAZORPAY_KEY_SECRET is required for Razorpay test mode");
+  }
+  if (!env.razorpayWebhookSecret?.trim()) {
+    throw new Error("RAZORPAY_WEBHOOK_SECRET is required for webhook verification");
+  }
+  if (!env.razorpayKeyId.startsWith("rzp_test_")) {
+    throw new Error("Live Razorpay credentials are not allowed; use rzp_test_ Key ID");
   }
 }

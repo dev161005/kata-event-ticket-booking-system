@@ -96,5 +96,6 @@ See [database.md](database.md) for field definitions and indexes.
 - Booking owner IDs are never trusted from request bodies.
 - Input is validated before service/database operations. Event search text is escaped before it becomes a regular expression.
 - CORS allows the configured `CLIENT_URL`; it does not authorize users.
-- Authentication rate limiting is not implemented. The client uses JavaScript-readable `sessionStorage`; an XSS issue can expose a token.
+- Authentication rate limiting is implemented with process-local fixed windows and should use a shared store across replicas.
+- The client uses JavaScript-readable `sessionStorage`; an XSS issue can expose a token.
 - The health endpoint confirms the HTTP API responds but does not check database availability.

@@ -92,7 +92,10 @@ const eventDetailsPopulation = {
 };
 
 export async function listUserBookings(userId, { skip, limit }) {
-  const filter = { user: userId };
+  const filter = {
+    user: userId,
+    status: { $in: ["confirmed", "cancelled", "failed", "expired"] },
+  };
   const [bookings, total] = await Promise.all([
     Booking.find(filter)
       .sort({ bookingDate: -1, _id: -1 })

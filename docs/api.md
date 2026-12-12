@@ -2,7 +2,7 @@
 
 Base URL for local development: `http://localhost:5000/api`. The API returns JSON. Protected endpoints require `Authorization: Bearer <JWT>`. Unless shown otherwise, errors use `{ "success": false, "message": "..." }`.
 
-The API source is the Express route/controller/validator implementation. No payment, refund, QR-ticket, notification, or admin-booking endpoints exist.
+The API source is the Express route/controller/validator implementation. Payment endpoints are demonstrations and never process real money or store payment credentials.
 
 ## Health
 
@@ -262,6 +262,41 @@ Bookings are ordered newest first. If event details are no longer available, the
 - **Request:** No body. Only confirmed bookings for events that have not started can be cancelled.
 - **Success (`200`):** `{ "success": true, "booking": <booking object with status "cancelled"> }`. Cancellation preserves the booking and price snapshot and restores seats once.
 - **Common errors:** `400` malformed ID; `401` missing/invalid token; `404` missing booking or booking owned by another user; `409` already cancelled, event started/unavailable, seat restoration conflict/capacity error; `500` transaction failure.
+
+## Razorpay Test Mode payments
+
+Razorpay Test Mode payments use the official server SDK and Checkout script. Secrets are backend-only. All payment endpoints require JWT authentication unless they are public Razorpay webhook callbacks.
+
+### `POST /payments/checkout`
+
+- **Body:** `{ "eventId": "<ObjectId>", "tickets": 2, "paymentMethod": "RAZORPAY", "idempotencyKey": "optional-key" }`.
+- **Payment method:** `RAZORPAY`.
+- **Behavior:** Validates the event and quantity, transactionally reserves seats, calculates integer-paise amount from the Event price, creates a `pending` Booking and `PENDING` Payment, and sets `expiresAt` from `PAYMENT_RESERVATION_EXPIRY_MS`.
+- **Success (`201`):** Returns public Razorpay order fields, pending `payment`, and linked `booking`.
+- **Common errors:** `400` invalid body or amount below 100 paise; `401` missing/invalid token; `404` event missing; `409` archived/started event, insufficient seats, or integer overflow; `502/503` provider configuration or API failure.
+
+### `POST /payments/verify`
+
+- **Body:** `{ "razorpay_order_id": "...", "razorpay_payment_id": "...", "razorpay_signature": "...", "idempotencyKey": "optional-key" }`.
+- **Behavior:** Validates ownership and the order match, verifies the HMAC-SHA256 signature with timing-safe comparison, fetches the payment from Razorpay, and confirms the booking only when captured.
+- **Success (`200`):** Returns `SUCCESS` and confirmed booking, or `AUTHORIZED` without confirmation. Repeated valid verification is idempotent.
+- **Common errors:** `400` missing fields, invalid signature, or wrong order; `404` non-owned/missing payment; `409` expired reservation requiring reconciliation; `502/503` provider/API configuration failure.
+
+### `POST /payments/webhook`
+
+- Public signed endpoint. Configure the raw request body and `RAZORPAY_WEBHOOK_SECRET`. Handles `payment.captured`, `payment.failed`, and `order.paid`, stores processed event IDs, rejects invalid signatures, and ignores mismatched or duplicate events.
+
+### `GET /payments/:id`
+
+- **Success (`200`):** Returns owner-only Razorpay payment and booking details. Expired pending reservations are expired before the response.
+- **Common errors:** `400` malformed ID; `401` missing/invalid token; `404` missing/non-owned payment.
+
+### `GET /payments/my`
+
+- **Query:** `page` and `limit` use the same pagination conventions as booking lists.
+- **Success (`200`):** Returns paginated owner-only Razorpay payment records and linked booking summaries.
+
+Payment statuses are `PENDING`, `SUCCESS`, `FAILED`, or `EXPIRED`. Booking statuses include `pending`, `confirmed`, `cancelled`, `failed`, and `expired`. Sensitive demo form values are not sent to or stored by the backend.
 
 ## Postman
 

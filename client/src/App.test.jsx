@@ -29,11 +29,17 @@ const services = vi.hoisted(() => ({
     getBooking: vi.fn(),
     listMyBookings: vi.fn(),
   },
+  payments: {
+    createPaymentCheckout: vi.fn(),
+    getPayment: vi.fn(),
+    verifyPayment: vi.fn(),
+  },
 }));
 
 vi.mock("./services/authService.js", () => services.auth);
 vi.mock("./services/eventService.js", () => services.events);
 vi.mock("./services/bookingService.js", () => services.bookings);
+vi.mock("./services/paymentService.js", () => services.payments);
 
 import App from "./App.jsx";
 
@@ -120,6 +126,10 @@ beforeEach(() => {
   window.history.replaceState({}, "", "/");
   sessionStorage.clear();
   vi.clearAllMocks();
+  window.Razorpay = vi.fn(function MockRazorpay() {
+    this.on = vi.fn();
+    this.open = vi.fn();
+  });
   apiEvents = [event, indieEvent, foodEvent, ...Array.from({ length: 18 }, (_, index) => ({
     ...event,
     id: `507f1f77bcf86cd79943${String(index + 100).padStart(4, "0")}`,
@@ -183,6 +193,48 @@ beforeEach(() => {
   services.bookings.cancelBooking.mockImplementation(async (id) => {
     apiBookings = apiBookings.map((item) => item.id === id ? { ...item, status: "cancelled" } : item);
     return { ...confirmedBooking, id, status: "cancelled" };
+  });
+  services.payments.createPaymentCheckout.mockResolvedValue({
+    razorpay: {
+      keyId: "rzp_test_mock",
+      orderId: "order_mock_1",
+      amount: 250000,
+      currency: "INR",
+    },
+    payment: {
+      id: "507f1f77bcf86cd799439017",
+      paymentId: "507f1f77bcf86cd799439017",
+      transactionId: "order_mock_1",
+      paymentMethod: "RAZORPAY",
+      amount: 250000,
+      status: "PENDING",
+      expiresAt: "2030-01-08T19:15:00.000Z",
+    },
+    booking: confirmedBooking,
+  });
+  services.payments.getPayment.mockResolvedValue({
+    payment: {
+      id: "507f1f77bcf86cd799439017",
+      paymentId: "507f1f77bcf86cd799439017",
+      transactionId: "demo-transaction-1",
+      paymentMethod: "RAZORPAY",
+      amount: 250000,
+      status: "PENDING",
+      expiresAt: "2030-01-08T19:15:00.000Z",
+    },
+    booking: confirmedBooking,
+  });
+  services.payments.verifyPayment.mockResolvedValue({
+    payment: {
+      id: "507f1f77bcf86cd799439017",
+      paymentId: "507f1f77bcf86cd799439017",
+      transactionId: "order_mock_1",
+      paymentMethod: "RAZORPAY",
+      amount: 250000,
+      status: "SUCCESS",
+      paymentReference: "pay_mock_1",
+    },
+    booking: confirmedBooking,
   });
 });
 
@@ -479,17 +531,48 @@ describe("API-backed accounts and bookings", () => {
     );
   });
 
-  it("creates a booking only after the backend accepts it", async () => {
+  it("opens Razorpay checkout instead of creating a confirmed booking directly", async () => {
     renderAt("/login");
     signInAs();
     await screen.findByRole("heading", { name: /my bookings/i });
     fireEvent.click(screen.getAllByRole("link", { name: /browse events/i })[0]);
     fireEvent.click(await screen.findByRole("link", { name: event.name }));
     fireEvent.change(await screen.findByLabelText(/ticket quantity/i), { target: { value: "2" } });
-    fireEvent.click(screen.getByRole("button", { name: /book tickets/i }));
-    expect(await screen.findByRole("heading", { name: /booking details/i })).toBeInTheDocument();
-    expect(services.bookings.createBooking).toHaveBeenCalledWith(event.id, 2);
-    expect(screen.getByText("₹2,500.00")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /continue to razorpay checkout/i }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Razorpay Test Checkout" })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/demo upi id/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/success@razorpay/i)).toBeInTheDocument();
+    expect(screen.getByText(/failure@razorpay/i)).toBeInTheDocument();
+    expect(screen.getByText(/may reject razorpay test qr codes/i)).toBeInTheDocument();
+    expect(services.bookings.createBooking).not.toHaveBeenCalled();
+  });
+
+  it("loads the Razorpay Test checkout and submits the verification callback", async () => {
+    sessionStorage.setItem("eventbook.authToken", "test-token");
+    services.auth.getCurrentUser.mockResolvedValue(user);
+    window.Razorpay = vi.fn(function MockRazorpay(options) {
+      this.on = vi.fn();
+      this.open = vi.fn(() => {
+        options.handler({
+          razorpay_order_id: "order_mock_1",
+          razorpay_payment_id: "pay_mock_1",
+          razorpay_signature: "mock-signature",
+        });
+      });
+    });
+    renderAt(`/checkout/${event.id}?tickets=2`);
+    expect(await screen.findByRole("heading", { name: /razorpay test checkout/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /pay securely with razorpay/i }));
+    await waitFor(() => expect(services.payments.createPaymentCheckout).toHaveBeenCalled());
+    await waitFor(() => expect(services.payments.verifyPayment).toHaveBeenCalled());
+    expect(services.payments.verifyPayment).toHaveBeenCalledWith(
+      "507f1f77bcf86cd799439017",
+      expect.objectContaining({
+        razorpay_order_id: "order_mock_1",
+        razorpay_payment_id: "pay_mock_1",
+        razorpay_signature: "mock-signature",
+      })
+    );
   });
 
   it("shows booking details and hides cancellation for a cancelled booking", async () => {

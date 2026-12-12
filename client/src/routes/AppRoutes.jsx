@@ -15,6 +15,8 @@ import RegisterPage from "../pages/RegisterPage.jsx";
 import AdminLayout from "../layouts/AdminLayout.jsx";
 import ManageEventsPage from "../pages/ManageEventsPage.jsx";
 import SeatManagementPage from "../pages/SeatManagementPage.jsx";
+import CheckoutPage from "../pages/CheckoutPage.jsx";
+import PaymentPage from "../pages/PaymentPage.jsx";
 
 export default function AppRoutes() {
   return (
@@ -28,6 +30,10 @@ export default function AppRoutes() {
         <Route element={<ProtectedRoute />}>
           <Route path="my-bookings" element={<MyBookingsPage />} />
           <Route path="bookings/:id" element={<BookingDetailsPage />} />
+          <Route path="checkout/:eventId" element={<CheckoutPage />} />
+          <Route path="payment/:paymentId" element={<PaymentPage />} />
+          <Route path="payment/success/:paymentId" element={<PaymentPage />} />
+          <Route path="payment/failed/:paymentId" element={<PaymentPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>

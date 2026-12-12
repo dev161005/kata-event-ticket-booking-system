@@ -15,6 +15,7 @@ EventBook is a full-stack event ticket booking application for discovering event
 - JWT authentication and database-backed user/admin authorization.
 - MongoDB-backed event management and event search.
 - Atomic ticket reservation and transactional cancellation with seat restoration.
+- Razorpay Standard Checkout in TEST MODE with server-verified capture and reservation expiry.
 - Responsive React pages for public discovery, accounts, bookings, and admin event management.
 - Backend integration and isolated in-memory replica-set tests.
 
@@ -134,6 +135,7 @@ Create a production client build with `npm run build:client`.
 | `AUTH_LOGIN_RATE_LIMIT_WINDOW_MS` | `server/.env` | Login fixed-window duration in milliseconds; defaults to `900000` (15 minutes). |
 | `AUTH_REGISTRATION_RATE_LIMIT_MAX` | `server/.env` | Maximum registration attempts per IP in the registration window; defaults to `5`. |
 | `AUTH_REGISTRATION_RATE_LIMIT_WINDOW_MS` | `server/.env` | Registration fixed-window duration in milliseconds; defaults to `3600000` (1 hour). |
+| `PAYMENT_RESERVATION_EXPIRY_MS` | `server/.env` | Pending demo-payment reservation lifetime in milliseconds; defaults to `900000` (15 minutes). |
 
 The committed `.env.example` files contain no account credentials. Change local values as appropriate, keep real `.env` files private, and never paste connection strings or JWT secrets into documentation or issue reports. `VITE_API_URL` is bundled into the frontend at build time and must point to the matching API deployment.
 
@@ -268,6 +270,29 @@ Filters use MongoDB queries and are combined with AND logic. Date-only boundarie
 
 ## Ticket booking API
 
+## Razorpay Test Mode payment checkout
+
+`POST /api/payments/checkout` atomically reserves seats and creates a `pending` booking plus a `PENDING` Payment record, then creates a Razorpay INR order using the server-side SDK. The amount is calculated from the Event database price and must be at least 100 paise. No client-supplied price or fake payment form is accepted.
+
+The frontend loads Razorpay Checkout only when the user pays. Checkout callbacks are verified by the backend using the HMAC-SHA256 signature and a server-side Razorpay payment status fetch; only captured payments confirm bookings. Authorizations remain pending, failures restore seats, and expired reservations cannot become confirmed. Late captured payments are reconciled and refunded through the provider when possible.
+
+For Razorpay Test Mode UPI, use `success@razorpay` for a successful test payment or `failure@razorpay` for a failed test payment. Razorpay does not accept random or real UPI IDs as test handles. Test cards and netbanking choices are provided by the Razorpay Checkout test interface.
+
+Razorpay Test Mode QR codes are for Razorpay's test-payment interface and are not payable by a normal real-world UPI app. Scanning such a QR with a real UPI app can show an invalid or unusable QR error. Use the test VPA, test cards, or Razorpay test netbanking flow instead.
+
+Configure `server/.env` from `server/.env.example` with isolated Razorpay Test Mode credentials. Never place the secret or webhook secret in React or `VITE_*` variables. The default reservation lifetime is `PAYMENT_RESERVATION_EXPIRY_MS=900000`.
+
+Payment endpoints require JWT authentication and owner-only access:
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /api/payments/checkout` | Atomically reserve seats and create pending booking/payment records. |
+| `POST /api/payments/verify` | Verify a Razorpay payment by order/payment/signature without trusting the browser callback. |
+| `POST /api/payments/:id/verify` | Verify an existing owned payment for backward-compatible clients. |
+| `POST /api/payments/webhook` | Receive and verify Razorpay signed payment and order webhooks. |
+| `GET /api/payments/:id` | Retrieve an owner-only payment and linked booking. |
+| `GET /api/payments/my` | Paginate the authenticated user's Razorpay payments. |
+
 `POST /api/bookings` requires an authenticated user and accepts:
 
 ```json
@@ -372,15 +397,18 @@ Client tests mock the API service boundary for deterministic interaction checks.
 
 ## Known limitations
 
-- There is no payment processing, refund workflow, notification delivery, QR ticket generation, or admin booking-management interface.
+- Live Razorpay credentials are not supplied in the repository; payment verification requires a local test-mode credential configuration and provider connectivity.
+- Email/SMS notification delivery, QR ticket generation, and an admin booking-management interface are not implemented.
+- Refund reconciliation is provider-status dependent and remains available for manual or scheduled retry when provider access is configured.
 - The admin dashboard cannot show archived-event totals because no such API endpoint exists.
 - Event name and venue search use escaped case-insensitive partial regular expressions; performance may require a dedicated search strategy at larger scale.
-- The API does not implement login/registration rate limiting or an HttpOnly-cookie session.
+- Authentication rate limiting is process-local and does not coordinate across multiple API replicas.
+- JWT data remains in JavaScript-readable `sessionStorage`; an HttpOnly-cookie session requires a separate CSRF-aware design.
 - Browser journeys were smoke-tested against an isolated database, but a persistent browser-automation suite is not included.
 
 ## Future improvements
 
-These are not implemented features: add rate limiting and monitoring; evaluate secure cookie-based sessions and a suitable CSRF strategy; add admin archive reporting; assess indexed search options against production-scale data; and add a maintained browser E2E suite.
+These are not implemented features: add shared/distributed rate limiting and monitoring; evaluate secure cookie-based sessions and a suitable CSRF strategy; add admin archive reporting; assess indexed search options against production-scale data; add notification and QR-ticket delivery; and add a maintained browser E2E suite.
 
 ## Author and contributors
 

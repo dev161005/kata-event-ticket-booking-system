@@ -229,8 +229,14 @@ describe("Booking model", () => {
 
   it("rejects an invalid status", async () => {
     await expect(
-      new Booking(bookingData({ status: "pending" })).validate()
+      new Booking(bookingData({ status: "unknown" })).validate()
     ).rejects.toMatchObject({ name: "ValidationError" });
+  });
+
+  it("accepts the pending status used by demo payment reservations", async () => {
+    await expect(
+      new Booking(bookingData({ status: "pending" })).validate()
+    ).resolves.toBeUndefined();
   });
 
   it("rejects negative prices", async () => {

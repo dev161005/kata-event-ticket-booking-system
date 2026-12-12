@@ -36,7 +36,7 @@ Event listings and ticket inventory need a consistent, accessible application wh
 - Event/booking prices and snapshots are integer paise.
 - API and database documentation, environment guidance, and an importable Postman collection.
 
-Payments, refunds, QR tickets, email/SMS delivery, and admin booking management are not implemented.
+Razorpay Test Mode checkout, server verification, webhooks, expiry, payment history, and refund reconciliation are implemented. Live provider execution requires supplied Test Mode credentials. Email/SMS delivery, QR tickets, and admin booking management are not implemented.
 
 ## 6. System architecture
 
@@ -100,18 +100,19 @@ The first backend attempt failed before test execution: the in-memory `mongod` e
 - Admin authorization and booking ownership are enforced on the API, not trusted to the client.
 - Event text search escapes regex metacharacters and has bounded input length; other API inputs use explicit validators.
 - CORS allows the configured `CLIENT_URL`, which does not replace authentication or authorization.
-- Login/registration rate limiting is not implemented.
+- Authentication rate limiting is process-local and does not coordinate multiple API replicas.
 - The frontend stores JWTs in `sessionStorage`, which is available to same-origin JavaScript and can be exposed by an XSS issue.
 - The health endpoint is process-level only and does not check MongoDB readiness.
 - MongoDB transaction workflows require a replica set or sharded cluster.
 
 ## 14. Known limitations
 
-- No payment, refund, QR ticket, email/SMS notification, or admin booking-management implementation.
+- Live Razorpay execution was not performed because Test Mode credentials were not supplied.
+- QR ticket generation, email/SMS notification delivery, and admin booking-management features are not implemented.
 - No admin endpoint exposes archived-event listings/counts.
 - Partial case-insensitive name/venue regex search may require a different indexed search strategy at larger scale.
 - No persistent automated browser end-to-end suite is included. Earlier Phase 9 documentation records isolated-database browser smoke checks; this Phase 10 verification used the frontend/backend automated suites.
-- Authentication rate limiting and HttpOnly-cookie token storage are not implemented.
+- Authentication rate limiting is implemented in process memory, while HttpOnly-cookie token storage is not implemented.
 
 ## 15. Future improvements
 

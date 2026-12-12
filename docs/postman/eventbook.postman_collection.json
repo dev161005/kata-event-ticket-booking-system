@@ -21,7 +21,8 @@
     { "key": "email", "value": "user@example.test" },
     { "key": "password", "value": "replace-with-test-password" },
     { "key": "eventId", "value": "" },
-    { "key": "bookingId", "value": "" }
+    { "key": "bookingId", "value": "" },
+    { "key": "paymentId", "value": "" }
   ],
   "item": [
     {
@@ -227,6 +228,79 @@
           "request": {
             "method": "PATCH",
             "url": "{{baseUrl}}/bookings/{{bookingId}}/cancel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Razorpay Test Mode payments",
+      "item": [
+        {
+          "name": "Create Razorpay checkout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"{{eventId}}\",\n  \"tickets\": 2,\n  \"paymentMethod\": \"RAZORPAY\",\n  \"idempotencyKey\": \"razorpay-checkout-{{$timestamp}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/payments/checkout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201 || pm.response.code === 200) {",
+                  "  pm.collectionVariables.set(\"paymentId\", pm.response.json().payment.paymentId);",
+                  "  pm.collectionVariables.set(\"bookingId\", pm.response.json().booking.bookingId);",
+                  "  pm.collectionVariables.set(\"razorpayOrderId\", pm.response.json().order_id || pm.response.json().razorpay.orderId);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Razorpay payment",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"razorpay_order_id\": \"{{razorpayOrderId}}\",\n  \"razorpay_payment_id\": \"{{razorpayPaymentId}}\",\n  \"razorpay_signature\": \"{{razorpaySignature}}\",\n  \"idempotencyKey\": \"razorpay-verify-{{$timestamp}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/payments/verify"
+          }
+        },
+        {
+          "name": "Razorpay webhook",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/payments/webhook"
+          }
+        },
+        {
+          "name": "Razorpay payment details",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/payments/{{paymentId}}"
+          }
+        },
+        {
+          "name": "My Razorpay payments",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/payments/my?page=1&limit=20"
           }
         }
       ]

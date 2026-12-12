@@ -12,9 +12,9 @@ The repository's current automated backend suite, frontend suite, and production
 
 | Check | Result |
 | --- | --- |
-| Backend suite (`npm run test:server`) | **225 passed, 10 test files** |
-| Frontend suite (`npm run test:client`) | **66 passed, 8 test files** |
-| Production client build (`npm run build:client`) | **Passed; 1689 modules transformed** |
+| Backend suite (`npm run test:server`) | **241 passed, 11 test files** |
+| Frontend suite (`npm run test:client`) | **67 passed, 8 test files** |
+| Production client build (`npm run build:client`) | **Passed; 1692 modules transformed** |
 
 The backend suite uses the project's Vitest and MongoDB test configuration. The frontend suite uses React Testing Library and Vitest.
 

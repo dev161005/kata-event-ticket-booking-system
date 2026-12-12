@@ -4,6 +4,8 @@ import { env } from "./config/env.js";
 import authRoutes from "./routes/auth.routes.js";
 import bookingRoutes from "./routes/booking.routes.js";
 import eventRoutes from "./routes/event.routes.js";
+import paymentRoutes from "./routes/payment.routes.js";
+import { webhook } from "./controllers/payment.controller.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { notFoundHandler } from "./middleware/not-found.js";
 import { securityHeaders } from "./middleware/security-headers.js";
@@ -24,6 +26,11 @@ app.use(
     },
   })
 );
+app.post(
+  "/api/payments/webhook",
+  express.raw({ type: "application/json", limit: "1mb" }),
+  webhook
+);
 app.use(express.json());
 app.get("/api/health", (_req, res) => {
   res.json({
@@ -35,6 +42,7 @@ app.get("/api/health", (_req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/events", eventRoutes);
 app.use("/api/bookings", bookingRoutes);
+app.use("/api/payments", paymentRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 

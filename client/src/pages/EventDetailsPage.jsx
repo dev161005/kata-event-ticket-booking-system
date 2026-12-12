@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { getEvent } from "../services/eventService.js";
-import { createBooking } from "../services/bookingService.js";
 import { getApiErrorMessage } from "../utils/apiError.js";
 import { formatDate, formatPrice, getEventStatus } from "../utils/format.js";
 import EventImage from "../components/EventImage.jsx";
@@ -46,16 +45,7 @@ export default function EventDetailsPage() {
       setError("Choose a valid ticket quantity that is currently available.");
       return;
     }
-    setSubmitting(true);
-    setError("");
-    try {
-      const booking = await createBooking(event.id, tickets);
-      navigate(`/bookings/${booking.id}`);
-    } catch (requestError) {
-      setError(getApiErrorMessage(requestError, "Unable to create your booking."));
-    } finally {
-      setSubmitting(false);
-    }
+    navigate(`/checkout/${event.id}?tickets=${tickets}`);
   };
 
   if (loading) {
@@ -116,7 +106,7 @@ export default function EventDetailsPage() {
               </p>
             ) : user ? (
               <button className="mt-4 min-h-11 w-full rounded-xl bg-brand-700 px-4 font-semibold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-60" disabled={submitting} onClick={bookTickets} type="button">
-                {submitting ? "Booking…" : "Book tickets"}
+                {submitting ? "Opening checkout…" : "Continue to Razorpay checkout"}
               </button>
             ) : (
               <Link className="mt-4 flex min-h-11 items-center justify-center rounded-xl bg-brand-700 px-4 font-semibold text-white hover:bg-brand-800" state={{ from: location }} to="/login">Sign in to continue</Link>

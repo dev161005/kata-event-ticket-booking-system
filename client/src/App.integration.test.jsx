@@ -27,11 +27,17 @@ const services = vi.hoisted(() => ({
     getBooking: vi.fn(),
     listMyBookings: vi.fn(),
   },
+  payments: {
+    createPaymentCheckout: vi.fn(),
+    getPayment: vi.fn(),
+    verifyPayment: vi.fn(),
+  },
 }));
 
 vi.mock("./services/authService.js", () => services.auth);
 vi.mock("./services/eventService.js", () => services.events);
 vi.mock("./services/bookingService.js", () => services.bookings);
+vi.mock("./services/paymentService.js", () => services.payments);
 
 import App from "./App.jsx";
 
@@ -80,6 +86,10 @@ beforeEach(() => {
   sessionStorage.clear();
   window.history.replaceState({}, "", "/");
   vi.clearAllMocks();
+  window.Razorpay = vi.fn(function MockRazorpay() {
+    this.on = vi.fn();
+    this.open = vi.fn();
+  });
   services.auth.getCurrentUser.mockResolvedValue(user);
   services.auth.login.mockResolvedValue({ token: "jwt-user", user });
   services.auth.register.mockResolvedValue(user);
@@ -101,6 +111,22 @@ beforeEach(() => {
   services.bookings.cancelBooking.mockResolvedValue({
     ...confirmedBooking,
     status: "cancelled",
+  });
+  services.payments.createPaymentCheckout.mockResolvedValue({
+    razorpay: {
+      keyId: "rzp_test_mock",
+      orderId: "order_mock_1",
+      amount: 250000,
+      currency: "INR",
+    },
+    payment: {
+      id: "507f1f77bcf86cd799439017",
+      transactionId: "demo-transaction-1",
+      paymentMethod: "RAZORPAY",
+      amount: 250000,
+      status: "PENDING",
+    },
+    booking: confirmedBooking,
   });
 });
 
@@ -161,33 +187,44 @@ describe("API-integrated frontend", () => {
     });
   });
 
-  it("shows a real booking response only after the backend accepts the booking", async () => {
+  it("opens Razorpay checkout before creating a confirmed booking", async () => {
     renderAt(`/events/${event.id}`, "user-jwt");
     expect(await screen.findByRole("heading", { name: event.name })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/ticket quantity/i), {
       target: { value: "2" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /book tickets/i }));
+    fireEvent.click(screen.getByRole("button", { name: /continue to razorpay checkout/i }));
 
-    expect(await screen.findByRole("heading", { name: /booking details/i })).toBeInTheDocument();
-    expect(services.bookings.createBooking).toHaveBeenCalledWith(event.id, 2);
-    expect(services.bookings.getBooking).toHaveBeenCalledWith(
-      confirmedBooking.id,
-      expect.any(Object)
-    );
+    expect(await screen.findByRole("heading", { name: /razorpay test checkout/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /pay securely with razorpay/i }));
+    await waitFor(() => {
+      expect(services.payments.createPaymentCheckout).toHaveBeenCalledWith(
+        event.id,
+        2,
+        "RAZORPAY",
+        expect.any(String)
+      );
+    });
+    expect(services.bookings.createBooking).not.toHaveBeenCalled();
   });
 
   it("keeps the user on event details and displays a backend booking conflict", async () => {
-    services.bookings.createBooking.mockRejectedValue({
+    services.payments.createPaymentCheckout.mockRejectedValue({
       response: { status: 409, data: { message: "Insufficient available seats" } },
     });
     renderAt(`/events/${event.id}`, "user-jwt");
     await screen.findByRole("heading", { name: event.name });
-    fireEvent.click(screen.getByRole("button", { name: /book tickets/i }));
-
+    fireEvent.click(screen.getByRole("button", { name: /continue to razorpay checkout/i }));
+    expect(await screen.findByRole("heading", { name: /razorpay test checkout/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /pay securely with razorpay/i }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/insufficient available seats/i);
-    expect(window.location.pathname).toBe(`/events/${event.id}`);
-    expect(services.bookings.createBooking).toHaveBeenCalledWith(event.id, 1);
+    expect(window.location.pathname).toBe(`/checkout/${event.id}`);
+    expect(services.payments.createPaymentCheckout).toHaveBeenCalledWith(
+      event.id,
+      1,
+      "RAZORPAY",
+      expect.any(String)
+    );
   });
 
   it("requires confirmation and refreshes history after backend cancellation", async () => {
