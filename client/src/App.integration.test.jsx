@@ -26,6 +26,7 @@ const services = vi.hoisted(() => ({
     createBooking: vi.fn(),
     getBooking: vi.fn(),
     listMyBookings: vi.fn(),
+    getTicketAllowance: vi.fn(),
   },
   payments: {
     createPaymentCheckout: vi.fn(),
@@ -86,6 +87,7 @@ beforeEach(() => {
   sessionStorage.clear();
   window.history.replaceState({}, "", "/");
   vi.clearAllMocks();
+  window.scrollTo = vi.fn();
   window.Razorpay = vi.fn(function MockRazorpay() {
     this.on = vi.fn();
     this.open = vi.fn();
@@ -93,9 +95,18 @@ beforeEach(() => {
   services.auth.getCurrentUser.mockResolvedValue(user);
   services.auth.login.mockResolvedValue({ token: "jwt-user", user });
   services.auth.register.mockResolvedValue(user);
-  services.events.listEvents.mockResolvedValue({
-    events: [event],
-    pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+  services.events.listEvents.mockImplementation(async (params = {}) =>
+    params.section === "past"
+      ? { events: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 1 } }
+      : {
+          events: [event],
+          pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+        }
+  );
+  services.bookings.getTicketAllowance.mockResolvedValue({
+    activeTickets: 0,
+    remainingTickets: 10,
+    maximumTickets: 10,
   });
   services.events.getEvent.mockResolvedValue(event);
   services.events.createEvent.mockResolvedValue(event);
@@ -196,7 +207,7 @@ describe("API-integrated frontend", () => {
     fireEvent.change(screen.getByLabelText(/ticket quantity/i), {
       target: { value: "2" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /continue to razorpay checkout/i }));
+    fireEvent.click(screen.getByRole("button", { name: /continue booking/i }));
 
     expect(await screen.findByRole("heading", { name: /razorpay test checkout/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /pay securely with razorpay/i }));
@@ -217,7 +228,7 @@ describe("API-integrated frontend", () => {
     });
     renderAt(`/events/${event.id}`, "user-jwt");
     await screen.findByRole("heading", { name: event.name });
-    fireEvent.click(screen.getByRole("button", { name: /continue to razorpay checkout/i }));
+    fireEvent.click(screen.getByRole("button", { name: /continue booking/i }));
     expect(await screen.findByRole("heading", { name: /razorpay test checkout/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /pay securely with razorpay/i }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/insufficient available seats/i);
@@ -253,7 +264,7 @@ describe("API-integrated frontend", () => {
     renderAt("/events");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/server could not complete/i);
-    expect(services.events.listEvents).toHaveBeenCalledOnce();
+    expect(services.events.listEvents).toHaveBeenCalled();
   });
 
   it("loads real admin event data and does not report an unavailable archive count as zero", async () => {

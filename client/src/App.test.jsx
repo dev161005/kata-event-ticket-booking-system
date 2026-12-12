@@ -28,6 +28,7 @@ const services = vi.hoisted(() => ({
     createBooking: vi.fn(),
     getBooking: vi.fn(),
     listMyBookings: vi.fn(),
+    getTicketAllowance: vi.fn(),
   },
   payments: {
     createPaymentCheckout: vi.fn(),
@@ -132,6 +133,7 @@ beforeEach(() => {
   window.history.replaceState({}, "", "/");
   sessionStorage.clear();
   vi.clearAllMocks();
+  window.scrollTo = vi.fn();
   window.Razorpay = vi.fn(function MockRazorpay() {
     this.on = vi.fn();
     this.open = vi.fn();
@@ -147,6 +149,11 @@ beforeEach(() => {
   apiBookings = [confirmedBooking, cancelledBooking];
 
   services.auth.getCurrentUser.mockResolvedValue(user);
+  services.bookings.getTicketAllowance.mockResolvedValue({
+    activeTickets: 0,
+    remainingTickets: 10,
+    maximumTickets: 10,
+  });
   services.auth.register.mockResolvedValue({ token: "jwt-user", user });
   services.events.listEvents.mockImplementation(async (params = {}) => {
     let filtered = [...apiEvents];
@@ -161,6 +168,12 @@ beforeEach(() => {
     if (params.maxPrice !== undefined) filtered = filtered.filter((item) => item.price <= params.maxPrice);
     if (params.startDate) filtered = filtered.filter((item) => new Date(item.eventDate) >= new Date(params.startDate));
     if (params.endDate) filtered = filtered.filter((item) => new Date(item.eventDate) <= new Date(`${params.endDate}T23:59:59.999Z`));
+    if (params.section === "upcoming") {
+      filtered = filtered.filter((item) => new Date(item.eventDate).getTime() >= Date.now());
+    }
+    if (params.section === "past") {
+      filtered = filtered.filter((item) => new Date(item.eventDate).getTime() < Date.now());
+    }
     if (params.sortBy === "price") filtered.sort((a, b) => a.price - b.price);
     if (params.sortBy === "name") filtered.sort((a, b) => a.name.localeCompare(b.name));
     if (params.order === "desc") filtered.reverse();
@@ -306,7 +319,9 @@ describe("application shell", () => {
     expect(mainNavigation.getByRole("link", { name: "Events" })).toHaveAttribute("href", "/events");
     expect(mainNavigation.getByRole("link", { name: "About" })).toHaveAttribute("href", "/about");
     expect(mainNavigation.getByRole("link", { name: "Contact" })).toHaveAttribute("href", "/contact");
-    expect(screen.getByRole("link", { name: "Search events" })).toHaveAttribute("href", "/events");
+    expect(screen.getAllByRole("link", { name: "Search events" })).not.toHaveLength(0);
+    expect(screen.getAllByRole("link", { name: "Login" })).not.toHaveLength(0);
+    expect(screen.getAllByRole("link", { name: "Register" })).not.toHaveLength(0);
     expect(await screen.findByRole("heading", { name: event.name })).toBeInTheDocument();
   });
 
@@ -348,7 +363,7 @@ describe("application shell", () => {
     expect(screen.getByRole("heading", { name: /more events are on the way/i })).toBeInTheDocument();
   });
 
-  it("opens mobile navigation with the existing login and register routes", () => {
+  it("opens mobile navigation with Login and Register actions when logged out", () => {
     render(<App />);
     const menuButton = screen.getByRole("button", { name: "Open navigation" });
     fireEvent.click(menuButton);
@@ -554,7 +569,7 @@ describe("API-backed accounts and bookings", () => {
     fireEvent.click(screen.getAllByRole("link", { name: /browse events/i })[0]);
     fireEvent.click(await screen.findByRole("link", { name: event.name }));
     fireEvent.change(await screen.findByLabelText(/ticket quantity/i), { target: { value: "2" } });
-    fireEvent.click(screen.getByRole("button", { name: /continue to razorpay checkout/i }));
+    fireEvent.click(screen.getByRole("button", { name: /continue booking/i }));
     expect(await screen.findByRole("heading", { level: 1, name: "Razorpay Test Checkout" })).toBeInTheDocument();
     expect(screen.queryByLabelText(/demo upi id/i)).not.toBeInTheDocument();
     expect(screen.getByText(/success@razorpay/i)).toBeInTheDocument();

@@ -6,6 +6,7 @@ export default function EventGrid({
   compact = false,
   startIndex = 0,
   ariaLabel,
+  past = false,
 }) {
   const columnLayout = columns === 4
     ? "sm:grid-cols-2 lg:grid-cols-4"
@@ -18,7 +19,7 @@ export default function EventGrid({
       role={ariaLabel ? "region" : undefined}
     >
       {events.map((event, index) => (
-        <EventCard compact={compact} event={event} imageIndex={startIndex + index} key={event.id} />
+        <EventCard compact={compact} event={event} imageIndex={startIndex + index} key={event.id} past={past} />
       ))}
     </div>
   );

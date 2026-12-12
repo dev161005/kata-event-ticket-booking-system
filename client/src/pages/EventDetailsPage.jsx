@@ -6,6 +6,7 @@ import { getEvent } from "../services/eventService.js";
 import { getApiErrorMessage } from "../utils/apiError.js";
 import { formatDate, formatPrice, getEventStatus } from "../utils/format.js";
 import EventImage from "../components/EventImage.jsx";
+import { getTicketAllowance } from "../services/bookingService.js";
 
 export default function EventDetailsPage() {
   const { id } = useParams();
@@ -17,6 +18,7 @@ export default function EventDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [remainingTickets, setRemainingTickets] = useState(10);
   const bookingUnavailable =
     event?.isArchived ||
     event?.availableSeats === 0 ||
@@ -40,9 +42,21 @@ export default function EventDetailsPage() {
     return () => controller.abort();
   }, [id]);
 
+  useEffect(() => {
+    if (!user || !event?.id) return;
+    getTicketAllowance(event.id)
+      .then((allowance) => setRemainingTickets(allowance.remainingTickets))
+      .catch(() => setRemainingTickets(10));
+  }, [user, event?.id]);
+
   const bookTickets = async () => {
-    if (!Number.isSafeInteger(tickets) || tickets < 1 || tickets > event.availableSeats) {
-      setError("Choose a valid ticket quantity that is currently available.");
+    const maximum = Math.min(event.availableSeats, remainingTickets);
+    if (!Number.isSafeInteger(tickets) || tickets < 1 || tickets > maximum) {
+      setError(
+        remainingTickets < 10
+          ? `You can book ${remainingTickets} remaining ticket${remainingTickets === 1 ? "" : "s"} for this event.`
+          : "Choose a valid ticket quantity that is currently available."
+      );
       return;
     }
     navigate(`/checkout/${event.id}?tickets=${tickets}`);
@@ -89,12 +103,17 @@ export default function EventDetailsPage() {
             <input
               className="form-control"
               id="ticket-quantity"
-              max={event.availableSeats}
+              max={Math.min(event.availableSeats, remainingTickets)}
               min="1"
               onChange={(input) => setTickets(Number(input.target.value))}
               type="number"
               value={tickets}
             />
+            {user && (
+              <p className="mt-2 text-sm text-slate-600">
+                {remainingTickets} ticket{remainingTickets === 1 ? "" : "s"} remaining for this event
+              </p>
+            )}
             <p className="mt-3 flex justify-between text-sm text-slate-600"><span>Total</span><strong className="text-slate-900">{formatPrice(event.price * tickets)}</strong></p>
             {bookingUnavailable ? (
               <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
@@ -106,7 +125,7 @@ export default function EventDetailsPage() {
               </p>
             ) : user ? (
               <button className="mt-4 min-h-11 w-full rounded-xl bg-brand-700 px-4 font-semibold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-60" disabled={submitting} onClick={bookTickets} type="button">
-                {submitting ? "Opening checkout…" : "Continue to Razorpay checkout"}
+                {submitting ? "Opening checkout…" : "Continue Booking"}
               </button>
             ) : (
               <Link className="mt-4 flex min-h-11 items-center justify-center rounded-xl bg-brand-700 px-4 font-semibold text-white hover:bg-brand-800" state={{ from: location }} to="/login">Sign in to continue</Link>

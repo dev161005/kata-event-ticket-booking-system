@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { formatDate, formatPrice } from "../utils/format.js";
 import EventImage from "./EventImage.jsx";
 
-export default function EventCard({ event, imageIndex = 0, compact = false }) {
+export default function EventCard({ event, imageIndex = 0, compact = false, past = false }) {
   return (
     <article
       className={`group overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-xl hover:shadow-violet-950/10 ${
@@ -51,12 +51,16 @@ export default function EventCard({ event, imageIndex = 0, compact = false }) {
             </p>
             <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
               <span className="font-bold text-violet-700">{formatPrice(event.price)}</span>
-              <Link
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-violet-700 px-3.5 text-sm font-semibold text-white transition hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-700"
-                to={`/events/${event.id}`}
-              >
-                Book Now <ArrowUpRight aria-hidden="true" size={15} />
-              </Link>
+              {past ? (
+                <span className="rounded-lg bg-slate-100 px-3.5 py-2 text-sm font-semibold text-slate-500">Event ended</span>
+              ) : (
+                <Link
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-violet-700 px-3.5 text-sm font-semibold text-white transition hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-700"
+                  to={`/events/${event.id}`}
+                >
+                  Book Now <ArrowUpRight aria-hidden="true" size={15} />
+                </Link>
+              )}
             </div>
           </>
         )}

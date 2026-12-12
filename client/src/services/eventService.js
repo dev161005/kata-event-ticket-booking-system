@@ -44,6 +44,15 @@ export async function addEventSeats(id, quantity) {
   return normalizeEvent(data.event);
 }
 
+export async function uploadEventImage(file) {
+  const formData = new FormData();
+  formData.append("image", file);
+  const { data } = await api.post("/events/upload-image", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return data;
+}
+
 export async function searchEventImage({ name, category, description }) {
   const { data } = await api.post("/events/image-search", { name, category, description });
   return data.image;

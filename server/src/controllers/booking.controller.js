@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import {
   cancelUserBooking,
   createBooking,
@@ -9,6 +10,7 @@ import {
   isValidBookingId,
   validateCreateBookingInput,
 } from "../validators/booking.validator.js";
+import { getUserTicketAllowance } from "../services/ticket-limit.service.js";
 
 function respondError(response, status, message) {
   return response.status(status).json({ success: false, message });
@@ -52,6 +54,9 @@ export async function create(req, res) {
       userId: req.user._id,
     });
 
+    if (result.ticketLimitExceeded) {
+      return respondError(res, 400, "You can book a maximum of 10 tickets per event.");
+    }
     if (result.notFound) {
       return respondError(res, 404, "Event not found");
     }
@@ -114,6 +119,27 @@ export async function listMy(req, res) {
     });
   } catch {
     console.error("Booking list retrieval failed");
+    return respondError(res, 500, "Internal server error");
+  }
+}
+
+export async function getAllowance(req, res) {
+  if (!mongoose.isValidObjectId(req.params.eventId)) {
+    return respondError(res, 400, "Invalid event ID");
+  }
+  try {
+    const allowance = await getUserTicketAllowance({
+      userId: req.user._id,
+      eventId: req.params.eventId,
+    });
+    return res.status(200).json({
+      success: true,
+      activeTickets: allowance.activeTickets,
+      remainingTickets: allowance.remaining,
+      maximumTickets: 10,
+    });
+  } catch {
+    console.error("Ticket allowance retrieval failed");
     return respondError(res, 500, "Internal server error");
   }
 }

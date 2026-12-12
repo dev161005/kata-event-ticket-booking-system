@@ -101,8 +101,8 @@ export default function AdminContactMessagesPage() {
       <div className="mt-7 grid gap-3 rounded-2xl border border-violet-100 bg-white p-4 shadow-sm sm:grid-cols-3">
         <label className="relative">
           <span className="sr-only">Search contact messages</span>
-          <Search aria-hidden="true" className="absolute left-3 top-3.5 text-violet-500" size={17} />
-          <input className="form-control pl-10" onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Name, email, or reference" value={search} />
+          <Search aria-hidden="true" className="absolute left-4 top-3.5 text-violet-500" size={17} />
+          <input className="form-control pl-12" onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Name, email, or reference" value={search} />
         </label>
         <label>
           <span className="sr-only">Status</span>

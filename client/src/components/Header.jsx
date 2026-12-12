@@ -1,4 +1,4 @@
-import { LogOut, Menu, Search, Ticket, X } from "lucide-react";
+import { LogOut, Menu, Search, Ticket, UserRound, X } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -48,10 +48,13 @@ export default function Header() {
           <div className="mt-2 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 lg:hidden">
             {!loading && user ? (
               <>
-                <span className="col-span-2 px-2 py-1 text-sm font-medium text-slate-500">{user.name}</span>
-                <Button className="col-span-2" onClick={logout} variant="secondary">
-                  <LogOut aria-hidden="true" size={16} /> Sign out
-                </Button>
+                <span className="col-span-2 flex items-center gap-2 px-2 py-1 text-sm font-medium text-slate-700">
+                  <UserRound aria-hidden="true" size={17} />
+                  {user.name}
+                </span>
+                <button aria-label="Sign out" className="col-span-2 flex min-h-11 items-center justify-center rounded-xl border border-slate-200 text-rose-600 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600" onClick={logout} title="Sign out" type="button">
+                  <LogOut aria-hidden="true" size={18} />
+                </button>
               </>
             ) : loading ? (
               <span className="col-span-2 px-2 py-2 text-sm text-slate-500">Checking session…</span>
@@ -79,11 +82,13 @@ export default function Header() {
           <div className="hidden items-center gap-2 lg:flex">
             {!loading && user ? (
               <>
-                <span className="max-w-32 truncate text-sm font-medium text-slate-600">{user.name}</span>
-                <Button className="min-h-10 px-3" onClick={logout} variant="secondary">
-                  <LogOut aria-hidden="true" size={15} />
-                  <span>Sign out</span>
-                </Button>
+                <span className="flex max-w-40 items-center gap-2 truncate text-sm font-medium text-slate-700">
+                  <UserRound aria-hidden="true" className="shrink-0" size={17} />
+                  <span className="truncate">{user.name}</span>
+                </span>
+                <button aria-label="Sign out" className="flex size-10 items-center justify-center rounded-xl text-rose-600 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600" onClick={logout} title="Sign out" type="button">
+                  <LogOut aria-hidden="true" size={18} />
+                </button>
               </>
             ) : loading ? (
               <span aria-live="polite" className="text-sm text-slate-500">Checking session…</span>

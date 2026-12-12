@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import Event from "../models/event.model.js";
 import { findEventImage, getCategoryFallback, isValidImageUrl } from "./event-image.service.js";
+import { removeUploadedEventImage } from "../middleware/event-image-upload.js";
 
 const visibleEventFilter = { isArchived: { $ne: true } };
 
@@ -64,8 +65,25 @@ function buildEventFilter({
   endDate,
   minPrice,
   maxPrice,
+  section,
 }) {
   const filter = { ...visibleEventFilter };
+  const now = new Date();
+  if (section === "upcoming") {
+    filter.$or = [
+      { eventDate: { $gt: now } },
+      { endDate: { $gt: now } },
+    ];
+  } else if (section === "past") {
+    filter.$and = [
+      {
+        $or: [
+          { endDate: { $lte: now } },
+          { endDate: { $exists: false }, eventDate: { $lte: now } },
+        ],
+      },
+    ];
+  }
 
   if (search) {
     filter.name = { $regex: escapeRegex(search), $options: "i" };
@@ -107,7 +125,12 @@ export async function listEvents({
     price: "price",
     name: "name",
   };
-  const sortDirection = order === "desc" ? -1 : 1;
+  const sortDirection =
+    filters.section === "past" && sortBy === "date"
+      ? -1
+      : order === "desc"
+        ? -1
+        : 1;
   const sort = {
     [sortFields[sortBy]]: sortDirection,
     _id: 1,
@@ -147,6 +170,13 @@ export async function updateEvent(id, update) {
     { returnDocument: "after", runValidators: true }
   );
   if (event) {
+    if (
+      current?.imageUrl &&
+      update.imageUrl &&
+      update.imageUrl !== current.imageUrl
+    ) {
+      removeUploadedEventImage(current.imageUrl);
+    }
     return { event };
   }
 

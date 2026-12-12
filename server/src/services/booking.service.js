@@ -3,6 +3,7 @@ import Booking from "../models/booking.model.js";
 import Event from "../models/event.model.js";
 import Payment from "../models/payment.model.js";
 import { notifyBookingCancelled } from "./email-notification.service.js";
+import { getUserTicketAllowance, MAX_TICKET_LIMIT } from "./ticket-limit.service.js";
 
 class BookingPriceOverflowError extends Error {}
 class BookingCancellationConflictError extends Error {}
@@ -16,6 +17,16 @@ export async function createBooking({ eventId, tickets, userId }) {
     await session.withTransaction(async () => {
       bookingDate = new Date();
       bookingResult = undefined;
+      const allowance = await getUserTicketAllowance({
+        userId,
+        eventId,
+        now: bookingDate,
+        session,
+      });
+      if (tickets > allowance.remaining) {
+        bookingResult = { ticketLimitExceeded: true };
+        return;
+      }
 
       const event = await Event.findOneAndUpdate(
         {
@@ -67,6 +78,9 @@ export async function createBooking({ eventId, tickets, userId }) {
   }
 
   if (bookingResult) {
+    if (bookingResult.ticketLimitExceeded) {
+      return { ticketLimitExceeded: true };
+    }
     return bookingResult;
   }
 

@@ -176,6 +176,15 @@ afterAll(async () => {
 });
 
 describe("Razorpay checkout", () => {
+  it("rejects a checkout that exceeds the 10-ticket limit for one user and event", async () => {
+    const { token } = await createUser();
+    const event = await insertEvent();
+    const first = await checkout(token, event.id, 7);
+    expect(first.status).toBe(201);
+    const second = await checkout(token, event.id, 4);
+    expect(second.status).toBe(400);
+    expect(second.body.message).toBe("You can book a maximum of 10 tickets per event.");
+  });
   it("requires authentication", async () => {
     const event = await insertEvent();
     const response = await request(app)

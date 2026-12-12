@@ -163,6 +163,16 @@ For Gmail delivery from `devchaniyara05@gmail.com`, keep `EMAIL_HOST=smtp.gmail.
 
 Cancellation notifications are queued only after the transaction successfully changes a booking to `cancelled`. Reminders use database-backed confirmed-booking state and persistent `reminder24SentAt` / `reminder2SentAt` timestamps, so cancellation and server restarts prevent duplicate delivery. Event date display uses the event's IANA `timezone` field, which defaults to `UTC`.
 
+## Phase 17 booking and event limits
+
+Each authenticated user can hold at most 10 active tickets for each individual event. Confirmed bookings and valid pending Razorpay reservations count toward the limit; cancelled, failed, and expired reservations do not. Checkout returns `400` with `You can book a maximum of 10 tickets per event.` when the remaining allowance is exceeded.
+
+The event listing API accepts `section=upcoming` or `section=past`. The public event page shows upcoming events first by ascending date and past events below by descending date. Archived events remain excluded.
+
+Administrators can upload JPG, JPEG, PNG, or WebP event images up to 5 MB. Uploads are stored under `server/uploads/events` and exposed through `/uploads/events/<filename>`; uploaded URLs are saved in the Event document and reused across event cards and detail/edit views.
+
+Registration and safe user responses normalize names to title-style capitalization with consistent internal spacing. The authenticated header shows a profile icon and a red sign-out icon.
+
 ## Demo accounts
 
 Use these sample accounts only in a demo or local database where the accounts have been provisioned:

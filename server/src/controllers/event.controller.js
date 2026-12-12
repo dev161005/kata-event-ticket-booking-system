@@ -14,6 +14,7 @@ import {
   validateUpdateEventInput,
 } from "../validators/event.validator.js";
 import { findEventImage } from "../services/event-image.service.js";
+import { removeUploadedEventImage } from "../middleware/event-image-upload.js";
 
 function respondError(response, status, message) {
   return response.status(status).json({ success: false, message });
@@ -40,10 +41,12 @@ export async function create(req, res) {
   try {
     const result = await createEvent(validation.value, req.user._id);
     if (result.conflict) {
+      removeUploadedEventImage(validation.value.imageUrl);
       return respondError(res, 409, "An event with this eventCode already exists");
     }
     return res.status(201).json({ success: true, event: result.event });
   } catch (error) {
+    removeUploadedEventImage(validation.value.imageUrl);
     return respondInternalError(res, `Event creation failed: ${error?.message || "unknown error"}`);
   }
 }

@@ -29,6 +29,11 @@ export async function getBooking(id, options = {}) {
   return normalizeBooking(data.booking);
 }
 
+export async function getTicketAllowance(eventId) {
+  const { data } = await api.get(`/bookings/allowance/${eventId}`);
+  return data;
+}
+
 export async function cancelBooking(id) {
   const { data } = await api.patch(`/bookings/${id}/cancel`);
   return normalizeBooking(data.booking);

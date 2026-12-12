@@ -9,6 +9,7 @@ import {
   notifyBookingConfirmed,
   notifyPaymentFailure,
 } from "./email-notification.service.js";
+import { getUserTicketAllowance } from "./ticket-limit.service.js";
 
 class PaymentPriceOverflowError extends Error {}
 class PaymentMinimumAmountError extends Error {}
@@ -149,6 +150,16 @@ export async function createPaymentCheckout({
   try {
     await session.withTransaction(async () => {
       const now = new Date();
+      const allowance = await getUserTicketAllowance({
+        userId,
+        eventId,
+        now,
+        session,
+      });
+      if (tickets > allowance.remaining) {
+        result = { ticketLimitExceeded: true };
+        return;
+      }
       const event = await Event.findOneAndUpdate(
         {
           _id: eventId,
@@ -216,6 +227,9 @@ export async function createPaymentCheckout({
     await session.endSession();
   }
 
+  if (result?.ticketLimitExceeded) {
+    return { ticketLimitExceeded: true };
+  }
   if (!result) {
     const event = await Event.findById(eventId).select(
       "isArchived eventDate availableSeats"

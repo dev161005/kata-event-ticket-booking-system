@@ -267,6 +267,7 @@ const supportedSearchParameters = new Set([
   "order",
   "page",
   "limit",
+  "section",
 ]);
 
 function parseSearchText(value, parameter) {
@@ -413,6 +414,12 @@ export function validateEventSearchQuery(query) {
   if (query.order !== undefined && !["asc", "desc"].includes(query.order)) {
     return { error: "order must be asc or desc" };
   }
+  if (
+    query.section !== undefined &&
+    !["upcoming", "past"].includes(query.section)
+  ) {
+    return { error: "section must be upcoming or past" };
+  }
 
   return {
     value: {
@@ -426,6 +433,7 @@ export function validateEventSearchQuery(query) {
       maxPrice: maxPrice.value,
       sortBy: query.sortBy || "date",
       order: query.order || "asc",
+      section: query.section,
     },
   };
 }

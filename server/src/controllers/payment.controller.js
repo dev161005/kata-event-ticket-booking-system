@@ -71,6 +71,9 @@ export async function checkout(req, res) {
       ...validation.value,
       userId: req.user._id,
     });
+    if (result.ticketLimitExceeded) {
+      return respondError(res, 400, "You can book a maximum of 10 tickets per event.");
+    }
     if (result.notFound) return respondError(res, 404, "Event not found");
     if (result.archived) return respondError(res, 409, "Archived events cannot be booked");
     if (result.started) return respondError(res, 409, "Events that have started cannot be booked");

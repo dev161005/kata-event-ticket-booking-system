@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import Button from "../components/Button.jsx";
 import EventImage from "../components/EventImage.jsx";
-import { createEvent, getEvent, searchEventImage, updateEvent } from "../services/eventService.js";
+import { createEvent, getEvent, searchEventImage, updateEvent, uploadEventImage } from "../services/eventService.js";
 import { getApiErrorMessage } from "../utils/apiError.js";
 
 function toLocalDateTime(value) {
@@ -48,6 +48,9 @@ export default function AdminEventFormPage() {
   const [error, setError] = useState("");
   const [imageSearching, setImageSearching] = useState(false);
   const [imageMessage, setImageMessage] = useState("");
+  const [imageUploading, setImageUploading] = useState(false);
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [selectedPreview, setSelectedPreview] = useState("");
 
   useEffect(() => {
     if (!editing) {
@@ -87,6 +90,56 @@ export default function AdminEventFormPage() {
 
   const change = (key) => (event) =>
     setForm((current) => ({ ...current, [key]: event.target.value }));
+
+  const uploadSelectedImage = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setImageMessage("Select a JPG, JPEG, PNG, or WebP image.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setImageMessage("Event image must be 5 MB or smaller.");
+      return;
+    }
+    setSelectedImage(file);
+    setSelectedPreview((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return URL.createObjectURL(file);
+    });
+    setImageUploading(true);
+    setImageMessage("");
+    try {
+      const uploaded = await uploadEventImage(file);
+      setForm((current) => ({
+        ...current,
+        imageUrl: uploaded.imageUrl,
+        imageAlt: uploaded.imageAlt,
+        imageSource: uploaded.imageSource,
+      }));
+      setImageMessage("Image uploaded successfully.");
+    } catch (requestError) {
+      setSelectedImage(null);
+      setImageMessage(getApiErrorMessage(requestError, "Unable to upload event image."));
+    } finally {
+      setImageUploading(false);
+    }
+  };
+
+  const removeSelectedImage = () => {
+    setSelectedImage(null);
+    setSelectedPreview((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return "";
+    });
+    setForm((current) => ({
+      ...current,
+      imageUrl: "",
+      imageAlt: "",
+      imageSource: "",
+    }));
+    setImageMessage("Selected image removed.");
+  };
 
   const findImage = async () => {
     if (!form.name.trim() || !form.category) {
@@ -239,6 +292,29 @@ export default function AdminEventFormPage() {
               <Button disabled={imageSearching} onClick={findImage} type="button" variant="secondary">
                 {imageSearching ? "Searching…" : "Find matching image"}
               </Button>
+            </div>
+            <div className="mt-3 rounded-xl border border-dashed border-violet-300 bg-violet-50/40 p-4">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-700" htmlFor="event-image-upload">Event Image</label>
+              <input
+                accept="image/jpeg,image/png,image/webp"
+                className="block w-full text-sm text-slate-600 file:mr-3 file:min-h-10 file:rounded-lg file:border-0 file:bg-violet-700 file:px-4 file:font-semibold file:text-white hover:file:bg-violet-800"
+                disabled={imageUploading}
+                id="event-image-upload"
+                onChange={uploadSelectedImage}
+                type="file"
+              />
+              {imageUploading && <p aria-live="polite" className="mt-2 text-sm text-violet-700">Uploading image…</p>}
+              {(selectedImage || form.imageUrl) && (
+                <div className="mt-3 flex flex-wrap items-center gap-3">
+                  {selectedPreview && (
+                    <img alt="Selected event preview" className="h-24 w-36 rounded-lg object-cover" src={selectedPreview} />
+                  )}
+                  {selectedImage && <span className="text-xs text-slate-600">{selectedImage.name}</span>}
+                  <Button disabled={imageUploading} onClick={removeSelectedImage} type="button" variant="secondary">
+                    Remove selected image
+                  </Button>
+                </div>
+              )}
             </div>
             <div className="mt-3 grid gap-4 sm:grid-cols-[16rem_1fr]">
               <EventImage

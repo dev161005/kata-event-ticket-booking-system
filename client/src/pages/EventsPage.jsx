@@ -25,6 +25,8 @@ export default function EventsPage() {
     page: 1,
   });
   const [events, setEvents] = useState([]);
+  const [upcomingEvents, setUpcomingEvents] = useState([]);
+  const [pastEvents, setPastEvents] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -50,11 +52,22 @@ export default function EventsPage() {
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    listEvents(query, { signal: controller.signal })
-      .then((result) => {
+    Promise.all([
+      listEvents({ ...query, section: "upcoming" }, { signal: controller.signal }),
+      listEvents({ ...query, section: "past", sortBy: "date", order: "desc" }, { signal: controller.signal }),
+    ])
+      .then(([upcomingResult, pastResult]) => {
         if (controller.signal.aborted) return;
-        setEvents(result.events);
-        setPagination(result.pagination);
+        setUpcomingEvents(upcomingResult.events);
+        setPastEvents(pastResult.events);
+        setEvents([...upcomingResult.events, ...pastResult.events]);
+        setPagination({
+          page: filters.page,
+          total: upcomingResult.pagination.total + pastResult.pagination.total,
+          totalPages: Math.ceil(
+            (upcomingResult.pagination.total + pastResult.pagination.total) / pageSize
+          ),
+        });
       })
       .catch((requestError) => {
         if (
@@ -159,8 +172,21 @@ export default function EventsPage() {
           <LoadingSkeleton className="sm:grid-cols-2 lg:grid-cols-3" rows={6} />
         ) : error ? (
           <p aria-live="polite" role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-800">{error}</p>
-        ) : events.length ? (
-          <EventGrid events={events} />
+        ) : upcomingEvents.length || pastEvents.length ? (
+          <div className="space-y-10">
+            {upcomingEvents.length > 0 && (
+              <section>
+                <h2 className="mb-5 text-2xl font-bold text-slate-950">Upcoming Events</h2>
+                <EventGrid events={upcomingEvents} />
+              </section>
+            )}
+            {pastEvents.length > 0 && (
+              <section>
+                <h2 className="mb-5 text-2xl font-bold text-slate-950">Past Events</h2>
+                <EventGrid events={pastEvents} past />
+              </section>
+            )}
+          </div>
         ) : (
           <EmptyState title="No events match your search">Try changing your filters to see more events.</EmptyState>
         )}

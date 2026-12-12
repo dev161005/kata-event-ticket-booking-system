@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { normalizeDisplayName } from "../utils/name-normalization.js";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -8,6 +9,7 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
+      set: normalizeDisplayName,
     },
     email: {
       type: String,

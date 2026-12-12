@@ -1,6 +1,13 @@
 import { env } from "../config/env.js";
 
 export function errorHandler(error, _request, response, _next) {
+  if (error?.name === "MulterError") {
+    const message =
+      error.code === "LIMIT_FILE_SIZE"
+        ? "Event image must be 5 MB or smaller"
+        : error.message || "Invalid event image upload";
+    return response.status(400).json({ success: false, message });
+  }
   if (
     error instanceof SyntaxError &&
     error.status === 400 &&

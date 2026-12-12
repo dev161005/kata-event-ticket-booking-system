@@ -1,6 +1,7 @@
 import User from "../models/user.model.js";
 import { generateAuthToken } from "../utils/auth-token.js";
 import { hashPassword, verifyPassword } from "../utils/password.js";
+import { normalizeDisplayName } from "../utils/name-normalization.js";
 
 export async function registerUser({ name, email, password }) {
   if (await User.exists({ email })) {
@@ -9,7 +10,7 @@ export async function registerUser({ name, email, password }) {
 
   try {
     const user = await User.create({
-      name,
+      name: normalizeDisplayName(name),
       email,
       password: await hashPassword(password),
       role: "user",
@@ -40,7 +41,7 @@ export async function loginUser({ email, password }) {
 export function toSafeUser(user) {
   return {
     id: user._id.toString(),
-    name: user.name,
+    name: normalizeDisplayName(user.name),
     email: user.email,
     role: user.role,
     createdAt: user.createdAt,

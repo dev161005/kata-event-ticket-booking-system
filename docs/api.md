@@ -4,6 +4,28 @@ Base URL for local development: `http://localhost:5000/api`. The API returns JSO
 
 The API source is the Express route/controller/validator implementation. Payment endpoints are demonstrations and never process real money or store payment credentials.
 
+## Phase 17 booking and event APIs
+
+### `GET /bookings/allowance/:eventId`
+
+- **Authentication:** Required.
+- **Success (`200`):** `{ "success": true, "activeTickets": 4, "remainingTickets": 6, "maximumTickets": 10 }`
+- Booking, cancellation, and payment workflows count only active confirmed or valid pending reservations toward this allowance.
+
+### `GET /events?section=upcoming|past`
+
+- `section=upcoming` returns active upcoming/ongoing events sorted ascending by event date.
+- `section=past` returns completed events sorted descending by event date.
+- Existing search, venue, category, date, price, and pagination parameters remain supported.
+
+### `POST /events/upload-image`
+
+- **Authentication:** Admin only.
+- **Body:** `multipart/form-data` with a single `image` field.
+- **Accepted MIME types:** `image/jpeg`, `image/png`, `image/webp`.
+- **Maximum size:** 5 MB.
+- **Success (`201`):** `{ "success": true, "imageUrl": "/uploads/events/<generated-file>", "imageAlt": "<filename>", "imageSource": "admin-upload" }`
+
 ## Phase 16 public and support routes
 
 ### `GET /contact/config`
