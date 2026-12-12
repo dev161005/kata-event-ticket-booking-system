@@ -6,6 +6,7 @@ import {
   createPaymentCheckout,
   verifyPayment,
 } from "../services/paymentService.js";
+import { getTicketAllowance } from "../services/bookingService.js";
 import { getApiErrorMessage } from "../utils/apiError.js";
 import { formatDate, formatPrice } from "../utils/format.js";
 
@@ -41,6 +42,8 @@ export default function CheckoutPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [remainingTickets, setRemainingTickets] = useState(10);
+  const [allowanceLoading, setAllowanceLoading] = useState(true);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -60,13 +63,28 @@ export default function CheckoutPage() {
     return () => controller.abort();
   }, [eventId]);
 
+  useEffect(() => {
+    if (!event?.id) return;
+    setAllowanceLoading(true);
+    getTicketAllowance(event.id)
+      .then((allowance) => setRemainingTickets(allowance.remainingTickets))
+      .catch(() => setRemainingTickets(10))
+      .finally(() => setAllowanceLoading(false));
+  }, [event?.id]);
+
   const submitCheckout = async () => {
     if (
       !Number.isSafeInteger(tickets) ||
       tickets < 1 ||
+      tickets > 10 ||
+      tickets > remainingTickets ||
       tickets > (event?.availableSeats || 0)
     ) {
-      setError("Choose a valid available ticket quantity.");
+      setError(
+        remainingTickets < 10
+          ? `You can book ${remainingTickets} remaining ticket${remainingTickets === 1 ? "" : "s"} for this event.`
+          : "Choose a valid available ticket quantity."
+      );
       return;
     }
 
@@ -197,12 +215,17 @@ export default function CheckoutPage() {
               <input
                 className="form-control mt-1.5 max-w-32"
                 id="checkout-tickets"
-                max={event.availableSeats}
+                max={Math.min(event.availableSeats, remainingTickets)}
                 min="1"
                 onChange={(input) => setTickets(Number(input.target.value))}
                 type="number"
                 value={tickets}
               />
+              <p className="mt-2 text-sm text-slate-600">
+                {allowanceLoading
+                  ? "Checking your ticket allowance…"
+                  : `${remainingTickets} ticket${remainingTickets === 1 ? "" : "s"} remaining for this event`}
+              </p>
             </div>
           </div>
         </div>
@@ -231,7 +254,7 @@ export default function CheckoutPage() {
           )}
           <button
             className="mt-5 min-h-12 w-full rounded-xl bg-brand-700 px-4 font-bold text-white disabled:opacity-60"
-            disabled={submitting}
+            disabled={submitting || allowanceLoading || remainingTickets < 1}
             onClick={submitCheckout}
             type="button"
           >

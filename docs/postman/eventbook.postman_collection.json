@@ -22,7 +22,8 @@
     { "key": "password", "value": "replace-with-test-password" },
     { "key": "eventId", "value": "" },
     { "key": "bookingId", "value": "" },
-    { "key": "paymentId", "value": "" }
+    { "key": "paymentId", "value": "" },
+    { "key": "userId", "value": "" }
   ],
   "item": [
     {
@@ -275,6 +276,39 @@
           "request": {
             "method": "PATCH",
             "url": "{{baseUrl}}/bookings/{{bookingId}}/cancel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin dashboard and users",
+      "item": [
+        {
+          "name": "Dashboard statistics",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/dashboard/stats"
+          }
+        },
+        {
+          "name": "Admin bookings",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/bookings?page=1&limit=20"
+          }
+        },
+        {
+          "name": "Admin users",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/users?page=1&limit=20&search=&status=all"
+          }
+        },
+        {
+          "name": "Admin user details",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/users/{{userId}}"
           }
         }
       ]

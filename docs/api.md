@@ -4,6 +4,38 @@ Base URL for local development: `http://localhost:5000/api`. The API returns JSO
 
 The API source is the Express route/controller/validator implementation. Payment endpoints are demonstrations and never process real money or store payment credentials.
 
+## Phase 18 admin dashboard and user management
+
+### `GET /admin/dashboard/stats`
+
+- **Authentication:** Admin bearer token.
+- **Success (`200`):** `{ "success": true, "totalEvents": 12, "totalBookings": 34, "totalUsers": 56, "totalRevenue": 1250000, "recentBookings": [...] }`
+- `totalEvents` counts non-archived events.
+- `totalBookings` sums the `tickets` quantities of confirmed bookings only. Pending, cancelled, failed, and expired bookings are excluded.
+- `totalUsers` counts registered accounts with role `user`, excluding administrators.
+- `totalRevenue` sums successfully captured `SUCCESS` payments in paise, excluding payments linked to cancelled bookings. Refunded and unsuccessful payment statuses are excluded.
+- `recentBookings` contains up to eight newest non-failed/non-expired booking records.
+
+### `GET /admin/bookings`
+
+- **Authentication:** Admin bearer token.
+- **Query:** `page`, `limit`.
+- **Success (`200`):** Paginated valid bookings sorted newest first.
+
+### `GET /admin/users`
+
+- **Authentication:** Admin bearer token.
+- **Query:** `page`, `limit`, `search`, `status`, `startDate`, `endDate`.
+- `search` matches customer name or email.
+- `status=active` is the default account status; `inactive` returns no records because this application has no tested account-suspension workflow.
+- The response excludes password and authentication fields.
+
+### `GET /admin/users/:id`
+
+- **Authentication:** Admin bearer token.
+- **Success (`200`):** Safe profile fields, aggregate booking statistics, and recent booking history.
+- `400` invalid ID, `403` regular-user access, `404` customer not found, and `500` aggregate/query failure responses use the standard API error shape.
+
 ## Phase 17 booking and event APIs
 
 ### `GET /bookings/allowance/:eventId`
@@ -67,8 +99,10 @@ The API source is the Express route/controller/validator implementation. Payment
 ### `PATCH /contact/admin/:id/status`
 
 - **Authentication:** Admin bearer token.
-- **Body:** `{ "status": "NEW" | "IN_PROGRESS" | "RESOLVED" }`
+- **Body:** `{ "status": "NEW" | "IN_PROGRESS" | "RESOLVED", "remark": "Optional admin reply", "idempotencyKey": "Optional retry key" }`
 - **Success (`200`):** `{ "success": true, "message": {...} }`
+- **Behavior:** Status changes and non-empty remarks are appended to server-maintained history. No remark is created for an empty remark, and unchanged status/remark combinations do not create email notifications.
+- **Email behavior:** Successful updates enqueue a customer notification through the existing email queue. Email queue failure does not revert the persisted status or remark.
 - **Errors:** `400` invalid status or ID, `403` regular-user access, `404` unknown message.
 
 ## Health

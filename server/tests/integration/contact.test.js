@@ -192,4 +192,90 @@ describe("Phase 16 contact API", () => {
       .send({ status: "CLOSED" });
     expect(response.status).toBe(400);
   });
+
+  it("appends status and remark history and queues a deduplicated customer update email", async () => {
+    const admin = await User.create({
+      name: "Support Admin",
+      email: "phase19-admin@example.test",
+      password: "test-password-hash",
+      role: "admin",
+    });
+    const message = await ContactMessage.create({
+      name: "Prince",
+      email: "prince@example.test",
+      subject: "Booking Issue",
+      message: "Please help with my booking.",
+      referenceNumber: "EB-CNT-PHASE19",
+      status: "NEW",
+    });
+
+    const updated = await request(app)
+      .patch(`/api/contact/admin/${message.id}/status`)
+      .set("Authorization", `Bearer ${generateAuthToken(admin)}`)
+      .send({
+        status: "IN_PROGRESS",
+        remark: "Our support team is investigating.",
+        idempotencyKey: "phase19-update-1",
+      });
+
+    expect(updated.status).toBe(200);
+    expect(updated.body.message.status).toBe("IN_PROGRESS");
+    expect(updated.body.message.remarks).toHaveLength(1);
+    expect(updated.body.message.remarks[0].message).toBe("Our support team is investigating.");
+    expect(updated.body.message.remarks[0].adminId.toString()).toBe(admin.id);
+    expect(updated.body.message.statusHistory).toHaveLength(1);
+
+    const email = await EmailLog.findOne({
+      idempotencyKey: `contact-update-${message.id}-phase19-update-1`,
+    });
+    expect(email).not.toBeNull();
+    expect(email.recipient).toBe("prince@example.test");
+    expect(email.subject).toBe("Update on Your EventBook Support Request");
+
+    const retried = await request(app)
+      .patch(`/api/contact/admin/${message.id}/status`)
+      .set("Authorization", `Bearer ${generateAuthToken(admin)}`)
+      .send({
+        status: "IN_PROGRESS",
+        remark: "Our support team is investigating.",
+        idempotencyKey: "phase19-update-1",
+      });
+    expect(retried.status).toBe(200);
+    expect(retried.body.changed).toBe(false);
+    expect((await ContactMessage.findById(message.id)).remarks).toHaveLength(1);
+    expect(await EmailLog.countDocuments({
+      idempotencyKey: `contact-update-${message.id}-phase19-update-1`,
+    })).toBe(1);
+  });
+
+  it("does not change or notify for no-op updates and rejects oversized remarks", async () => {
+    const admin = await User.create({
+      name: "Support Admin",
+      email: "phase19-noop@example.test",
+      password: "test-password-hash",
+      role: "admin",
+    });
+    const message = await ContactMessage.create({
+      name: "Prince",
+      email: "prince-noop@example.test",
+      subject: "Other",
+      message: "This is a valid support message.",
+      referenceNumber: "EB-CNT-PHASE19-NOOP",
+      status: "IN_PROGRESS",
+    });
+
+    const noOp = await request(app)
+      .patch(`/api/contact/admin/${message.id}/status`)
+      .set("Authorization", `Bearer ${generateAuthToken(admin)}`)
+      .send({ status: "IN_PROGRESS" });
+    expect(noOp.status).toBe(200);
+    expect(noOp.body.changed).toBe(false);
+    expect(await EmailLog.countDocuments({ recipient: "prince-noop@example.test" })).toBe(0);
+
+    const oversized = await request(app)
+      .patch(`/api/contact/admin/${message.id}/status`)
+      .set("Authorization", `Bearer ${generateAuthToken(admin)}`)
+      .send({ status: "RESOLVED", remark: "x".repeat(2001) });
+    expect(oversized.status).toBe(400);
+  });
 });

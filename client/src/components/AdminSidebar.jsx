@@ -1,40 +1,52 @@
-import { CalendarPlus, Gauge, Menu, TicketPlus, CalendarCog, MessageSquareText, X } from "lucide-react";
+import { CalendarPlus, Gauge, Menu, TicketPlus, CalendarCog, MessageSquareText, UsersRound, ReceiptText, X } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 
 const links = [
   { label: "Dashboard", to: "/admin", icon: Gauge, exact: true },
-  { label: "Manage Events", to: "/admin/events", icon: CalendarCog },
-  { label: "Add New Event", to: "/admin/events/new", icon: CalendarPlus },
-  { label: "Seat Management", to: "/admin/seats", icon: TicketPlus },
-  { label: "Support Messages", to: "/admin/contact-messages", icon: MessageSquareText },
+  { label: "Manage Events", to: "/admin/events", icon: CalendarCog, exact: true },
+  { label: "Add New Event", to: "/admin/events/new", icon: CalendarPlus, exact: true },
+  { label: "Seat Management", to: "/admin/seats", icon: TicketPlus, exact: true },
+  { label: "Bookings", to: "/admin/bookings", icon: ReceiptText, exact: true },
+  { label: "Users", to: "/admin/users", icon: UsersRound, exact: true },
+  { label: "Contact Messages", to: "/admin/contact-messages", icon: MessageSquareText, exact: true },
 ];
 
-export default function AdminSidebar({ open, onClose }) {
+export default function AdminSidebar({ open, collapsed, onClose, onToggleCollapsed }) {
   const location = useLocation();
   return (
     <>
       {open && (
         <button
           aria-label="Close admin navigation overlay"
-          className="fixed inset-0 z-40 bg-slate-950/50 lg:hidden"
+          className="fixed inset-x-0 bottom-0 top-16 z-40 bg-slate-950/50 lg:hidden"
           onClick={onClose}
           type="button"
         />
       )}
       <aside
-        className={`${open ? "translate-x-0" : "-translate-x-full"} fixed inset-y-0 left-0 z-50 flex w-72 flex-col overflow-y-auto bg-[#17142f] px-5 py-6 text-white transition-transform lg:fixed lg:h-screen lg:translate-x-0`}
+        id="admin-navigation-drawer"
+        className={`${open ? "translate-x-0" : "-translate-x-full"} fixed bottom-0 left-0 top-16 z-50 flex w-72 flex-col overflow-y-auto bg-[#17142f] px-5 py-6 text-white transition-[width,transform,padding] duration-200 lg:relative lg:inset-auto lg:z-auto lg:h-screen lg:shrink-0 lg:translate-x-0 lg:overflow-y-auto ${collapsed ? "lg:w-20 lg:px-2" : "lg:w-72 lg:px-5"}`}
       >
         <div className="flex items-center justify-between">
-          <Link aria-label="EventBook admin home" className="flex items-center gap-3" to="/admin">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-violet-500">
-              <Menu aria-hidden="true" size={20} />
-            </span>
-            <span>
-              <span className="block text-lg font-bold">EventBook</span>
-              <span className="block text-xs text-violet-200">Admin workspace</span>
-            </span>
-          </Link>
-          <button aria-label="Close admin navigation" className="flex size-10 items-center justify-center rounded-xl text-violet-100 lg:hidden" onClick={onClose} type="button">
+          <button
+            aria-label={collapsed ? "Expand admin sidebar" : "Collapse admin sidebar"}
+            aria-controls="admin-navigation-drawer"
+            aria-expanded={!collapsed}
+            className="hidden size-10 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white shadow-lg shadow-violet-950/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 lg:flex"
+            onClick={onToggleCollapsed}
+            type="button"
+          >
+            <Menu aria-hidden="true" size={20} />
+          </button>
+          {!collapsed && (
+            <Link aria-label="EventBook admin home" className="ml-3 flex min-w-0 items-center gap-3" to="/admin">
+              <span className="min-w-0">
+                <span className="block text-lg font-bold">EventBook</span>
+                <span className="block text-xs text-violet-200">Admin workspace</span>
+              </span>
+            </Link>
+          )}
+          <button aria-label="Close admin drawer" className="ml-auto flex size-10 items-center justify-center rounded-xl text-violet-100 lg:hidden" onClick={onClose} type="button">
             <X aria-hidden="true" size={20} />
           </button>
         </div>
@@ -45,13 +57,15 @@ export default function AdminSidebar({ open, onClose }) {
               : location.pathname.startsWith(to);
             return (
               <Link
-                className={`${active ? "bg-violet-600 text-white shadow-lg shadow-violet-950/20" : "text-violet-100 hover:bg-white/10"} flex min-h-12 items-center gap-3 rounded-xl px-4 text-sm font-semibold`}
+                aria-label={collapsed ? label : undefined}
+                className={`${active ? "bg-violet-600 text-white shadow-lg shadow-violet-950/20" : "text-violet-100 hover:bg-white/10"} flex min-h-12 items-center gap-3 rounded-xl ${collapsed ? "lg:justify-center lg:px-0" : "px-4"} text-sm font-semibold`}
                 key={to}
                 onClick={onClose}
                 to={to}
+                title={collapsed ? label : undefined}
               >
                 <Icon aria-hidden="true" size={19} />
-                {label}
+                <span className={collapsed ? "lg:hidden" : ""}>{label}</span>
               </Link>
             );
           })}

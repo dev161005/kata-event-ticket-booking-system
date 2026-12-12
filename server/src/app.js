@@ -6,6 +6,7 @@ import bookingRoutes from "./routes/booking.routes.js";
 import eventRoutes from "./routes/event.routes.js";
 import paymentRoutes from "./routes/payment.routes.js";
 import contactRoutes from "./routes/contact.routes.js";
+import adminRoutes from "./routes/admin.routes.js";
 import path from "node:path";
 import { webhook } from "./controllers/payment.controller.js";
 import { errorHandler } from "./middleware/error-handler.js";
@@ -52,6 +53,7 @@ app.use("/api/events", eventRoutes);
 app.use("/api/bookings", bookingRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/contact", contactRoutes);
+app.use("/api/admin", adminRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 

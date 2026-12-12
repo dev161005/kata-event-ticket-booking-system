@@ -161,15 +161,157 @@ export async function listContactMessages({
 
 export async function getContactMessage(id) {
   if (!mongoose.isValidObjectId(id)) return null;
-  return ContactMessage.findById(id).lean();
+  return ContactMessage.findById(id)
+    .select("+updateIdempotencyKeys")
+    .lean();
 }
 
-export async function updateContactStatus(id, status) {
+function supportStatusLabel(status) {
+  return status === "IN_PROGRESS" ? "IN PROGRESS" : status;
+}
+
+export async function updateContactStatus(
+  id,
+  status,
+  remark = "",
+  admin,
+  idempotencyKey = ""
+) {
   if (!mongoose.isValidObjectId(id)) return { notFound: true };
-  const message = await ContactMessage.findByIdAndUpdate(
-    id,
-    { $set: { status } },
+  const existing = await ContactMessage.findById(id).select("+updateIdempotencyKeys");
+  if (!existing) return { notFound: true };
+
+  const cleanRemark = String(remark || "").trim();
+  if (
+    existing.status === status &&
+    (!cleanRemark ||
+      existing.remarks?.some(
+        (item) =>
+          item.message === cleanRemark &&
+          item.adminId.toString() === admin._id.toString()
+      ))
+  ) {
+    if (
+      !cleanRemark ||
+      existing.remarks?.some(
+        (item) =>
+          item.message === cleanRemark &&
+          item.adminId.toString() === admin._id.toString()
+      )
+    ) {
+      return { changed: false, message: existing };
+    }
+  }
+
+  if (idempotencyKey && existing.updateIdempotencyKeys?.includes(idempotencyKey)) {
+    return { changed: false, message: existing };
+  }
+
+  const statusChanged = existing.status !== status;
+  const changedAt = new Date();
+  const remarkId = cleanRemark ? crypto.randomUUID() : null;
+  const adminId = admin._id;
+  const adminName = String(admin.name || "Admin").trim() || "Admin";
+
+  const filter = { _id: id };
+  if (idempotencyKey) {
+    filter.updateIdempotencyKeys = { $ne: idempotencyKey };
+  }
+  if (statusChanged) {
+    filter.status = { $ne: status };
+  }
+  if (cleanRemark) {
+    filter.remarks = {
+      $not: {
+        $elemMatch: {
+          message: cleanRemark,
+          adminId,
+        },
+      },
+    };
+  }
+
+  const update = { $set: {} };
+  if (statusChanged) {
+    update.$set.status = status;
+  }
+  const pushes = {};
+  if (cleanRemark) {
+    pushes.remarks = {
+      remarkId,
+      message: cleanRemark,
+      adminId,
+      adminName,
+      status,
+      createdAt: changedAt,
+    };
+  }
+  if (statusChanged) {
+    pushes.statusHistory = {
+      previousStatus: existing.status,
+      newStatus: status,
+      adminId,
+      changedAt,
+    };
+  }
+  if (idempotencyKey) {
+    update.$push = { ...pushes, updateIdempotencyKeys: idempotencyKey };
+  } else if (Object.keys(pushes).length) {
+    update.$push = pushes;
+  }
+  if (Object.keys(update.$set).length === 0) delete update.$set;
+
+  const updated = await ContactMessage.findOneAndUpdate(
+    filter,
+    update,
     { returnDocument: "after", runValidators: true }
-  );
-  return message ? { message } : { notFound: true };
+  ).select("+updateIdempotencyKeys");
+
+  if (!updated) {
+    const latest = await ContactMessage.findById(id);
+    return { changed: false, message: latest };
+  }
+
+  const emailKey = idempotencyKey
+    ? `contact-update-${id}-${idempotencyKey}`
+    : `contact-update-${id}-${remarkId || changedAt.toISOString()}`;
+  const notification = await enqueueSafely({
+    idempotencyKey: emailKey,
+    recipient: updated.email,
+    subject: "Update on Your EventBook Support Request",
+    ...(await (async () => {
+      const details = [
+        { label: "Contact reference", value: updated.referenceNumber },
+        { label: "Subject", value: updated.subject },
+        { label: "Current status", value: supportStatusLabel(updated.status) },
+      ];
+      if (cleanRemark) {
+        details.push({ label: "Message from our support team", value: cleanRemark });
+      }
+      details.push({
+        label: "Update date and time",
+        value: new Intl.DateTimeFormat("en-IN", {
+          dateStyle: "medium",
+          timeStyle: "short",
+        }).format(changedAt),
+      });
+      return renderEmailTemplate({
+        heading: "EventBook support request update",
+        intro: cleanRemark
+          ? `Hello ${updated.name}, there is an update on your EventBook support request.`
+          : `Hello ${updated.name}, your EventBook support request has been updated.`,
+        details,
+      });
+    })()),
+  });
+
+  return {
+    changed: true,
+    message: updated,
+    notificationQueueStatus: notification.created
+      ? "PENDING"
+      : notification.disabled
+        ? "DISABLED"
+        : "QUEUED",
+  };
 }

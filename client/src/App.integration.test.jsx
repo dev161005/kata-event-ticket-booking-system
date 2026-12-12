@@ -210,7 +210,9 @@ describe("API-integrated frontend", () => {
     fireEvent.click(screen.getByRole("button", { name: /continue booking/i }));
 
     expect(await screen.findByRole("heading", { name: /razorpay test checkout/i })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /pay securely with razorpay/i }));
+    const payButton = screen.getByRole("button", { name: /pay securely with razorpay/i });
+    await waitFor(() => expect(payButton).toBeEnabled());
+    fireEvent.click(payButton);
     await waitFor(() => {
       expect(services.payments.createPaymentCheckout).toHaveBeenCalledWith(
         event.id,
@@ -230,7 +232,9 @@ describe("API-integrated frontend", () => {
     await screen.findByRole("heading", { name: event.name });
     fireEvent.click(screen.getByRole("button", { name: /continue booking/i }));
     expect(await screen.findByRole("heading", { name: /razorpay test checkout/i })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /pay securely with razorpay/i }));
+    const payButton = screen.getByRole("button", { name: /pay securely with razorpay/i });
+    await waitFor(() => expect(payButton).toBeEnabled());
+    fireEvent.click(payButton);
     expect(await screen.findByRole("alert")).toHaveTextContent(/insufficient available seats/i);
     expect(window.location.pathname).toBe(`/checkout/${event.id}`);
     expect(services.payments.createPaymentCheckout).toHaveBeenCalledWith(

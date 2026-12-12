@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -127,6 +128,7 @@ async function openMyBookingsAfterSignIn() {
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
+  vi.useRealTimers();
 });
 
 beforeEach(() => {
@@ -339,15 +341,27 @@ describe("application shell", () => {
     ));
   });
 
-  it("cycles through the hero imagery with working arrow and slide controls", () => {
+  it("cycles through the hero imagery with working arrow controls", () => {
     render(<App />);
     expect(screen.getByAltText("Audience watching a live concert beneath stage lights")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Next hero image" }));
     expect(screen.getByAltText("Crowd gathered for an outdoor music festival")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Show slide 3" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next hero image" }));
     expect(screen.getByAltText("Live music performance in a packed venue")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Show slide 3" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Next hero image" }));
+    expect(screen.getByAltText("Audience watching a live concert beneath stage lights")).toBeInTheDocument();
+  });
+
+  it("changes hero imagery every 10 seconds and loops back to the first image", () => {
+    vi.useFakeTimers();
+    render(<App />);
+
+    expect(screen.getByAltText("Audience watching a live concert beneath stage lights")).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(10000));
+    expect(screen.getByAltText("Crowd gathered for an outdoor music festival")).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(20000));
+    expect(screen.getByAltText("Audience watching a live concert beneath stage lights")).toBeInTheDocument();
   });
 
   it("renders fewer than four API events without duplicating them in the upcoming section", async () => {
@@ -578,6 +592,26 @@ describe("API-backed accounts and bookings", () => {
     expect(services.bookings.createBooking).not.toHaveBeenCalled();
   });
 
+  it("limits checkout quantity to the user's remaining tickets for the event", async () => {
+    sessionStorage.setItem("eventbook.authToken", "test-token");
+    services.auth.getCurrentUser.mockResolvedValue(user);
+    services.bookings.getTicketAllowance.mockResolvedValue({
+      activeTickets: 7,
+      remainingTickets: 3,
+      maximumTickets: 10,
+    });
+    renderAt(`/checkout/${event.id}?tickets=4`);
+
+    expect(await screen.findByRole("heading", { name: /razorpay test checkout/i })).toBeInTheDocument();
+    expect(await screen.findByText(/3 tickets remaining for this event/i)).toBeInTheDocument();
+    const quantity = screen.getByLabelText(/ticket quantity/i);
+    expect(quantity).toHaveAttribute("max", "3");
+    fireEvent.change(quantity, { target: { value: "4" } });
+    fireEvent.click(screen.getByRole("button", { name: /pay securely with razorpay/i }));
+    expect(await screen.findByText(/you can book 3 remaining tickets for this event/i)).toBeInTheDocument();
+    expect(services.payments.createPaymentCheckout).not.toHaveBeenCalled();
+  });
+
   it("loads the Razorpay Test checkout and submits the verification callback", async () => {
     sessionStorage.setItem("eventbook.authToken", "test-token");
     services.auth.getCurrentUser.mockResolvedValue(user);
@@ -593,6 +627,7 @@ describe("API-backed accounts and bookings", () => {
     });
     renderAt(`/checkout/${event.id}?tickets=2`);
     expect(await screen.findByRole("heading", { name: /razorpay test checkout/i })).toBeInTheDocument();
+    expect(await screen.findByText(/10 tickets remaining for this event/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /pay securely with razorpay/i }));
     await waitFor(() => expect(services.payments.createPaymentCheckout).toHaveBeenCalled());
     await waitFor(() => expect(services.payments.verifyPayment).toHaveBeenCalled());
@@ -680,7 +715,7 @@ describe("API-backed administration", () => {
     expect(screen.getByRole("link", { name: /seat management/i })).toBeInTheDocument();
   });
 
-  it("keeps the desktop admin sidebar fixed while the workspace scrolls", async () => {
+  it("keeps the desktop admin sidebar in normal document flow", async () => {
     renderAt("/login");
     signInAs(admin.email);
 
@@ -688,8 +723,54 @@ describe("API-backed administration", () => {
     const sidebar = screen.getByRole("complementary");
     const workspace = sidebar.nextElementSibling;
 
-    expect(sidebar).toHaveClass("fixed", "inset-y-0", "lg:fixed", "lg:h-screen");
-    expect(workspace).toHaveClass("lg:ml-72");
+    expect(sidebar).toHaveClass("lg:relative", "lg:inset-auto", "lg:h-screen");
+    expect(workspace).not.toHaveClass("lg:ml-72");
+  });
+
+  it("activates only the matching event sidebar route", async () => {
+    renderAt("/login");
+    signInAs(admin.email);
+    await screen.findByRole("heading", { name: /admin dashboard/i });
+    window.history.pushState({}, "", "/admin/events/new");
+    fireEvent.popState(window);
+
+    await screen.findByRole("heading", { name: /create event/i });
+    const navigation = within(screen.getByRole("navigation", { name: /admin navigation/i }));
+    expect(navigation.getByRole("link", { name: "Manage Events" })).not.toHaveClass("bg-violet-600");
+    expect(navigation.getByRole("link", { name: "Add New Event" })).toHaveClass("bg-violet-600");
+  });
+
+  it("opens and closes the mobile admin navigation from the active hamburger button", async () => {
+    renderAt("/login");
+    signInAs(admin.email);
+
+    await screen.findByRole("heading", { name: /admin dashboard/i });
+    const openButton = screen.getByRole("button", { name: "Open admin navigation" });
+    expect(openButton).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(openButton);
+
+    expect(openButton).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("complementary")).toHaveClass("translate-x-0");
+    fireEvent.click(openButton);
+
+    expect(openButton).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("collapses and expands the desktop admin sidebar with the hamburger", async () => {
+    renderAt("/login");
+    signInAs(admin.email);
+
+    await screen.findByRole("heading", { name: /admin dashboard/i });
+    const sidebar = screen.getByRole("complementary");
+    const toggle = screen.getByRole("button", { name: "Collapse admin sidebar" });
+
+    fireEvent.click(toggle);
+    expect(sidebar).toHaveClass("lg:w-20");
+    expect(sidebar).not.toHaveClass("lg:w-72");
+
+    const expand = screen.getByRole("button", { name: "Expand admin sidebar" });
+    fireEvent.click(expand);
+    expect(sidebar).toHaveClass("lg:w-72");
   });
 
   it("allows an administrator account to open event management", async () => {

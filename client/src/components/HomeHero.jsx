@@ -9,7 +9,7 @@ import {
   Trophy,
   UsersRound,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 const slides = [
@@ -40,6 +40,13 @@ export default function HomeHero() {
   const [slide, setSlide] = useState(0);
   const [search, setSearch] = useState("");
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setSlide((current) => (current + 1) % slides.length);
+    }, 10000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   const changeSlide = (direction) => {
     setSlide((current) => (current + direction + slides.length) % slides.length);
@@ -143,18 +150,6 @@ export default function HomeHero() {
                   <ChevronRight aria-hidden="true" size={19} />
                 </button>
               </div>
-            </div>
-            <div aria-label="Choose hero image" className="absolute bottom-5 left-5 flex items-center gap-1.5 sm:bottom-7 sm:left-7">
-              {slides.map((item, index) => (
-                <button
-                  aria-label={`Show slide ${index + 1}`}
-                  aria-pressed={slide === index}
-                  className={`h-2 rounded-full transition-all ${slide === index ? "w-7 bg-white" : "w-2 bg-white/60 hover:bg-white"}`}
-                  key={item.src}
-                  onClick={() => setSlide(index)}
-                  type="button"
-                />
-              ))}
             </div>
           </div>
           <div aria-hidden="true" className="absolute -bottom-5 -right-4 -z-10 size-28 rounded-full bg-violet-500/25 blur-2xl sm:-right-8" />

@@ -1,5 +1,27 @@
 import mongoose from "mongoose";
 
+const remarkSchema = new mongoose.Schema(
+  {
+    remarkId: { type: String, required: true },
+    message: { type: String, required: true, trim: true, maxlength: 2000 },
+    adminId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    adminName: { type: String, required: true, trim: true, maxlength: 100 },
+    status: { type: String, enum: ["NEW", "IN_PROGRESS", "RESOLVED"] },
+    createdAt: { type: Date, required: true, default: Date.now },
+  },
+  { _id: false }
+);
+
+const statusHistorySchema = new mongoose.Schema(
+  {
+    previousStatus: { type: String, enum: ["NEW", "IN_PROGRESS", "RESOLVED"], required: true },
+    newStatus: { type: String, enum: ["NEW", "IN_PROGRESS", "RESOLVED"], required: true },
+    adminId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    changedAt: { type: Date, required: true, default: Date.now },
+  },
+  { _id: false }
+);
+
 const contactMessageSchema = new mongoose.Schema(
   {
     userId: {
@@ -61,6 +83,19 @@ const contactMessageSchema = new mongoose.Schema(
       enum: ["NEW", "IN_PROGRESS", "RESOLVED"],
       default: "NEW",
       index: true,
+    },
+    remarks: {
+      type: [remarkSchema],
+      default: [],
+    },
+    statusHistory: {
+      type: [statusHistorySchema],
+      default: [],
+    },
+    updateIdempotencyKeys: {
+      type: [String],
+      default: [],
+      select: false,
     },
   },
   { timestamps: true }

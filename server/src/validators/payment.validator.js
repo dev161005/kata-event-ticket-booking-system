@@ -18,6 +18,9 @@ export function validateCheckoutInput(body) {
   if (!isPositiveInteger(body.tickets)) {
     return { error: "tickets must be a positive integer" };
   }
+  if (body.tickets > 10) {
+    return { error: "You can book a maximum of 10 tickets per event." };
+  }
   if (
     body.paymentMethod !== undefined &&
     body.paymentMethod !== "RAZORPAY"

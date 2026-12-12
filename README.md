@@ -153,6 +153,18 @@ Create a production client build with `npm run build:client`.
 
 The committed `.env.example` files contain no account credentials. Change local values as appropriate, keep real `.env` files private, and never paste connection strings or JWT secrets into documentation or issue reports. `VITE_API_URL` is bundled into the frontend at build time and must point to the matching API deployment.
 
+## Phase 18 admin dashboard and user management
+
+The `/admin` dashboard shows database-aggregated active-event, confirmed/pending booking, customer, and captured-revenue totals plus the newest valid bookings. Revenue is calculated from `SUCCESS` payment records in paise and excludes refunded, unsuccessful, and cancelled-booking amounts.
+
+Administrators can open:
+
+- `/admin/bookings` for paginated booking records.
+- `/admin/users` for customer search, date filters, pagination, and a details drawer.
+- `/admin/contact-messages` for support-message operations.
+
+The new `/api/admin/*` endpoints require a JWT for an account whose database role is `admin`. The customer list and details responses expose profile and booking fields only; passwords, password hashes, tokens, and payment secrets are never returned.
+
 ## Email notifications
 
 Email delivery uses Nodemailer and remains disabled by default. Set `EMAIL_ENABLED=true` only after configuring an approved SMTP account in `server/.env`. SMTP credentials are server-only and are never returned to React or included in `VITE_*` variables.
@@ -421,6 +433,17 @@ Event filters use the backend query names and convert rupee input to integer pai
 
 Client tests mock the API service boundary for deterministic interaction checks. Backend integration tests use an isolated in-memory MongoDB replica set. The Phase 9 browser smoke flow was also verified against a separate in-memory replica set; no configured Atlas database was used.
 
+## Phase 19 contact support remarks
+
+Administrators can update a support message status and optionally add a reply from the contact-message detail view. The existing `PATCH /api/contact/admin/:id/status` endpoint accepts `status`, an optional `remark`, and an optional `idempotencyKey`.
+
+- Remarks are appended to a permanent `remarks` history with the authenticated admin identity and server timestamp.
+- Status changes are appended to a permanent `statusHistory` array.
+- Empty remarks do not create history entries.
+- A status-only, remark-only, or combined update queues a customer email to the contact email stored in the message.
+- No email or history entry is created when the status and remark data are unchanged.
+- Email queue failures do not revert persisted support updates; notifications use the existing MongoDB email queue and retry mechanism.
+
 ## Important business rules
 
 - Public registration always creates a regular user; administrators are provisioned by an authorized database operator.
@@ -449,7 +472,7 @@ Client tests mock the API service boundary for deterministic interaction checks.
 ## Known limitations
 
 - Live Razorpay credentials are not supplied in the repository; payment verification requires a local test-mode credential configuration and provider connectivity.
-- Email/SMS notification delivery, QR ticket generation, and an admin booking-management interface are not implemented.
+- SMS notification delivery and QR ticket generation are not implemented.
 - Refund reconciliation is provider-status dependent and remains available for manual or scheduled retry when provider access is configured.
 - The admin dashboard cannot show archived-event totals because no such API endpoint exists.
 - Event name and venue search use escaped case-insensitive partial regular expressions; performance may require a dedicated search strategy at larger scale.

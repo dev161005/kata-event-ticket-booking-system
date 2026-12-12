@@ -20,7 +20,11 @@ export async function getContactMessage(id) {
   return data;
 }
 
-export async function updateContactMessageStatus(id, status) {
-  const { data } = await api.patch(`/contact/admin/${id}/status`, { status });
+export async function updateContactMessageStatus(id, status, remark = "", idempotencyKey) {
+  const { data } = await api.patch(`/contact/admin/${id}/status`, {
+    status,
+    remark,
+    ...(idempotencyKey ? { idempotencyKey } : {}),
+  });
   return data;
 }

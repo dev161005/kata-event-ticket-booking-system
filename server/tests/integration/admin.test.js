@@ -103,10 +103,18 @@ describe("Phase 18 admin dashboard APIs", () => {
     const cancelled = await Booking.create({
       user: customer._id,
       event: event._id,
-      tickets: 1,
+      tickets: 9,
       totalPrice: 50000,
       priceSnapshot: 50000,
       status: "cancelled",
+    });
+    await Booking.create({
+      user: customer._id,
+      event: event._id,
+      tickets: 8,
+      totalPrice: 400000,
+      priceSnapshot: 50000,
+      status: "expired",
     });
     for (const [booking, status, amount] of [
       [confirmed, "SUCCESS", 100000],
@@ -117,6 +125,7 @@ describe("Phase 18 admin dashboard APIs", () => {
         booking: booking._id,
         user: customer._id,
         transactionId: `txn-${booking._id}-${status}`,
+        idempotencyKey: `admin-metrics-${booking._id}-${status}`,
         amount,
         status,
         expiresAt: new Date(Date.now() + 900000),

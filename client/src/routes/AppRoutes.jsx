@@ -20,6 +20,8 @@ import PaymentPage from "../pages/PaymentPage.jsx";
 import AboutPage from "../pages/AboutPage.jsx";
 import ContactPage from "../pages/ContactPage.jsx";
 import AdminContactMessagesPage from "../pages/AdminContactMessagesPage.jsx";
+import AdminUsersPage from "../pages/AdminUsersPage.jsx";
+import AdminBookingsPage from "../pages/AdminBookingsPage.jsx";
 
 export default function AppRoutes() {
   return (
@@ -50,6 +52,8 @@ export default function AppRoutes() {
           <Route path="admin/events/:id/edit" element={<AdminEventFormPage />} />
           <Route path="admin/seats" element={<SeatManagementPage />} />
           <Route path="admin/contact-messages" element={<AdminContactMessagesPage />} />
+          <Route path="admin/users" element={<AdminUsersPage />} />
+          <Route path="admin/bookings" element={<AdminBookingsPage />} />
         </Route>
       </Route>
     </Routes>

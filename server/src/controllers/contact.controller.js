@@ -97,13 +97,35 @@ export async function updateStatus(req, res) {
   if (!["NEW", "IN_PROGRESS", "RESOLVED"].includes(status)) {
     return respondError(res, 400, "Status must be NEW, IN_PROGRESS, or RESOLVED");
   }
+  const remark = typeof req.body?.remark === "string" ? req.body.remark.trim() : "";
+  if (remark.length > 2000) {
+    return respondError(res, 400, "Remark must be 2000 characters or fewer");
+  }
+  const idempotencyKey =
+    typeof req.body?.idempotencyKey === "string"
+      ? req.body.idempotencyKey.trim()
+      : "";
+  if (idempotencyKey.length > 128) {
+    return respondError(res, 400, "Idempotency key must be 128 characters or fewer");
+  }
   if (!mongoose.isValidObjectId(req.params.id)) {
     return respondError(res, 400, "Invalid contact message ID");
   }
   try {
-    const result = await updateContactStatus(req.params.id, status);
+    const result = await updateContactStatus(
+      req.params.id,
+      status,
+      remark,
+      req.user,
+      idempotencyKey
+    );
     if (result.notFound) return respondError(res, 404, "Contact message not found");
-    return res.status(200).json({ success: true, message: result.message });
+    return res.status(200).json({
+      success: true,
+      changed: result.changed,
+      message: result.message,
+      notificationQueueStatus: result.notificationQueueStatus,
+    });
   } catch {
     console.error("Contact message status update failed");
     return respondError(res, 500, "Unable to update contact message status");

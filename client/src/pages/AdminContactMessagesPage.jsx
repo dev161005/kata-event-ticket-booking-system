@@ -37,6 +37,9 @@ export default function AdminContactMessagesPage() {
   const [selected, setSelected] = useState(null);
   const [selectedLoading, setSelectedLoading] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const [draftStatus, setDraftStatus] = useState("");
+  const [remark, setRemark] = useState("");
+  const remarkLimit = 2000;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -62,6 +65,8 @@ export default function AdminContactMessagesPage() {
     try {
       const result = await getContactMessage(id);
       setSelected(result.message);
+      setDraftStatus(result.message.status);
+      setRemark("");
     } catch (requestError) {
       setError(getApiErrorMessage(requestError, "Unable to load message details."));
     } finally {
@@ -69,12 +74,16 @@ export default function AdminContactMessagesPage() {
     }
   };
 
-  const updateStatus = async (nextStatus) => {
+  const updateStatus = async () => {
     if (!selected) return;
     setUpdating(true);
     setError("");
     try {
-      const result = await updateContactMessageStatus(selected._id || selected.id, nextStatus);
+      const result = await updateContactMessageStatus(
+        selected._id || selected.id,
+        draftStatus,
+        remark
+      );
       setSelected(result.message);
       setMessages((current) =>
         current.map((item) =>
@@ -83,7 +92,13 @@ export default function AdminContactMessagesPage() {
             : item
         )
       );
-      setNotice("Support message status updated.");
+      setDraftStatus(result.message.status);
+      if (result.changed === false) {
+        setNotice("No changes to update.");
+      } else {
+        setRemark("");
+        setNotice("Support message updated.");
+      }
     } catch (requestError) {
       setError(getApiErrorMessage(requestError, "Unable to update message status."));
     } finally {
@@ -102,7 +117,7 @@ export default function AdminContactMessagesPage() {
         <label className="relative">
           <span className="sr-only">Search contact messages</span>
           <Search aria-hidden="true" className="absolute left-4 top-3.5 text-violet-500" size={17} />
-          <input className="form-control pl-12" onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Name, email, or reference" value={search} />
+          <input className="form-control form-control-with-icon" onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Name, email, or reference" value={search} />
         </label>
         <label>
           <span className="sr-only">Status</span>
@@ -165,15 +180,64 @@ export default function AdminContactMessagesPage() {
               <p className="mt-2 text-sm text-slate-600">{selected.name} · {selected.email}</p>
               {selected.bookingReference && <p className="mt-1 text-sm text-slate-600">Booking reference: {selected.bookingReference}</p>}
             </div>
-            <button className="self-start text-sm font-semibold text-slate-500" onClick={() => setSelected(null)} type="button">Close</button>
+            <button
+              className="self-start text-sm font-semibold text-slate-500"
+              onClick={() => {
+                setSelected(null);
+                setRemark("");
+                setDraftStatus("");
+              }}
+              type="button"
+            >
+              Close
+            </button>
           </div>
           <p className="mt-5 whitespace-pre-wrap rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-700">{selected.message}</p>
-          <label className="mt-5 block max-w-xs">
-            <span className="text-sm font-semibold text-slate-800">Support status</span>
-            <select className="form-control mt-2" disabled={updating} onChange={(event) => updateStatus(event.target.value)} value={selected.status}>
-              {statuses.map((item) => <option key={item} value={item}>{item.replace("_", " ")}</option>)}
-            </select>
-          </label>
+          <div className="mt-6 grid gap-5 lg:grid-cols-[14rem_1fr]">
+            <label className="block">
+              <span className="text-sm font-semibold text-slate-800">Support status</span>
+              <select className="form-control mt-2" disabled={updating} onChange={(event) => setDraftStatus(event.target.value)} value={draftStatus}>
+                {statuses.map((item) => <option key={item} value={item}>{item.replace("_", " ")}</option>)}
+              </select>
+            </label>
+            <div>
+              <label className="block">
+                <span className="text-sm font-semibold text-slate-800">Reply to Customer</span>
+                <textarea
+                  aria-label="Reply to Customer"
+                  className="form-control mt-2 min-h-28 resize-y"
+                  disabled={updating}
+                  maxLength={remarkLimit}
+                  onChange={(event) => setRemark(event.target.value)}
+                  placeholder="Write a message or update for the customer..."
+                  value={remark}
+                />
+              </label>
+              <div className="mt-2 flex items-center justify-between gap-3">
+                <p className="text-xs text-slate-500">{remarkLimit - remark.length} characters remaining</p>
+                <Button disabled={updating} onClick={updateStatus} type="button">
+                  {updating ? "Updating…" : "Update"}
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-8">
+            <h3 className="text-lg font-bold text-slate-950">Support History</h3>
+            {selected.remarks?.length ? (
+              <ol className="mt-4 space-y-3">
+                {[...selected.remarks].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)).map((item) => (
+                  <li className="rounded-xl border border-slate-200 p-4" key={item.remarkId || `${item.createdAt}-${item.message}`}>
+                    <p className="text-sm font-semibold text-slate-900">{item.adminName || "Admin"} — {new Date(item.createdAt).toLocaleString()}</p>
+                    <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">“{item.message}”</p>
+                    {item.status && <p className="mt-2 text-xs font-semibold text-violet-700">Status: {item.status.replace("_", " ")}</p>}
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="mt-3 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No support history yet.</p>
+            )}
+          </div>
         </section>
       )}
       <ToastNotification message={notice} onClose={() => setNotice("")} />

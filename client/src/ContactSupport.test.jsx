@@ -56,6 +56,7 @@ beforeEach(() => {
       status: "NEW",
       message: "My booking needs help.",
       createdAt: "2026-12-12T10:00:00.000Z",
+      remarks: [],
     },
   });
   contactMocks.updateContactMessageStatus.mockResolvedValue({
@@ -122,9 +123,15 @@ describe("Phase 16 support pages", () => {
     fireEvent.click(screen.getByRole("button", { name: /View EB-CNT-TEST-123/i }));
     await waitFor(() => expect(screen.getByText("My booking needs help.")).toBeInTheDocument());
     fireEvent.change(screen.getByLabelText(/Support status/i), { target: { value: "RESOLVED" } });
+    fireEvent.change(screen.getByLabelText(/Reply to Customer/i), {
+      target: { value: "We have resolved this booking issue." },
+    });
+    expect(screen.getByText("1964 characters remaining")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Update" }));
     await waitFor(() => expect(contactMocks.updateContactMessageStatus).toHaveBeenCalledWith(
       "507f1f77bcf86cd799439011",
-      "RESOLVED"
+      "RESOLVED",
+      "We have resolved this booking issue."
     ));
   });
 });
