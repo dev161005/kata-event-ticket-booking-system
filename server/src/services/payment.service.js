@@ -367,6 +367,12 @@ export async function verifyPayment({
   }
   if (payment.status === "SUCCESS") {
     await populatePaymentResult(payment);
+    await notifyBookingConfirmed({
+      bookingId: payment.booking,
+      paymentId: payment.providerPaymentId,
+    }).catch(() => {
+      console.error("Booking-confirmation email notification failed");
+    });
     return { idempotent: true, payment, booking: payment.booking };
   }
   if (
@@ -653,6 +659,14 @@ export async function handleRazorpayWebhook({ rawBody, signature }) {
   }
 
   if (eventId && payment.webhookEventIds?.includes(eventId)) {
+    if (payment.status === "SUCCESS") {
+      await notifyBookingConfirmed({
+        bookingId: payment.booking,
+        paymentId: payment.providerPaymentId,
+      }).catch(() => {
+        console.error("Webhook booking-confirmation email notification failed");
+      });
+    }
     return { duplicate: true };
   }
   if (eventId) {

@@ -81,7 +81,7 @@ export const env = {
     return process.env.EMAIL_PASSWORD || "";
   },
   get emailFrom() {
-    return process.env.EMAIL_FROM || "EventBook <no-reply@eventbook.local>";
+    return process.env.EMAIL_FROM || "EventBook <devchaniyara05@gmail.com>";
   },
   get emailRetryLimit() {
     return parsePositiveInteger(process.env.EMAIL_RETRY_LIMIT, 3);

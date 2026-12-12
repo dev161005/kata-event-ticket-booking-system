@@ -15,7 +15,10 @@ import {
   enqueueEmail,
   processPendingEmails,
 } from "../../src/services/email-queue.service.js";
-import { sendDueBookingReminders } from "../../src/services/email-notification.service.js";
+import {
+  notifyBookingConfirmed,
+  sendDueBookingReminders,
+} from "../../src/services/email-notification.service.js";
 import EmailLog from "../../src/models/email-log.model.js";
 import Booking from "../../src/models/booking.model.js";
 import Event from "../../src/models/event.model.js";
@@ -46,6 +49,47 @@ beforeEach(async () => {
 });
 
 describe("email notification queue", () => {
+  it("queues booking confirmation emails for the registered user's email", async () => {
+    const user = await User.create({
+      name: "Booking Guest",
+      email: "booking-guest@example.test",
+      password: "test-password-hash",
+    });
+    const event = await Event.create({
+      eventCode: "MAIL-CONFIRM-1",
+      name: "Mail Confirmation Event",
+      description: "Email test.",
+      venue: "Test Hall",
+      category: "Technology",
+      eventDate: new Date("2027-01-01T10:00:00.000Z"),
+      timezone: "Asia/Kolkata",
+      price: 10000,
+      totalSeats: 10,
+      availableSeats: 9,
+    });
+    const booking = await Booking.create({
+      user: user._id,
+      event: event._id,
+      tickets: 1,
+      totalPrice: 10000,
+      priceSnapshot: 10000,
+      status: "confirmed",
+    });
+
+    await notifyBookingConfirmed({
+      bookingId: booking._id,
+      paymentId: "pay_test_confirmation",
+    });
+
+    const confirmation = await EmailLog.findOne({
+      idempotencyKey: `booking-confirmed-${booking.id}`,
+    });
+    expect(confirmation.recipient).toBe("booking-guest@example.test");
+    expect(confirmation.subject).toBe("Your EventBook Booking Is Confirmed!");
+    expect(confirmation.html).toContain("EVT-");
+    expect(confirmation.html).toContain("Digital ticket reference");
+  });
+
   it("creates one email log for a repeated idempotency key", async () => {
     const first = await enqueueEmail({
       idempotencyKey: "booking-confirmed-507f1f77bcf86cd799439013",

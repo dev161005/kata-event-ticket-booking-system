@@ -31,9 +31,24 @@ export async function enqueueEmail({
 }
 
 export async function processPendingEmails() {
-  if (!env.emailEnabled) return { processed: 0, sent: 0, failed: 0 };
+  if (!env.emailEnabled) {
+    console.warn("[Email] SMTP delivery is disabled");
+    return { processed: 0, sent: 0, failed: 0 };
+  }
   const transport = createEmailTransport();
-  if (!transport) return { processed: 0, sent: 0, failed: 0 };
+  if (!transport) {
+    console.error("[Email] SMTP configuration is incomplete");
+    return { processed: 0, sent: 0, failed: 0 };
+  }
+  if (typeof transport.verify === "function") {
+    try {
+      await transport.verify();
+      console.info("[Email] SMTP connection and authentication succeeded");
+    } catch (error) {
+      const safeMessage = error instanceof Error ? error.message : "SMTP authentication failed";
+      console.error(`[Email] SMTP connection or authentication failed: ${safeMessage}`);
+    }
+  }
 
   const pending = await EmailLog.find({
     status: "PENDING",
@@ -41,6 +56,7 @@ export async function processPendingEmails() {
   }).sort({ createdAt: 1 }).limit(50);
   let sent = 0;
   let failed = 0;
+  console.info(`[Email] Queue processing - pending ${pending.length}`);
   for (const log of pending) {
     try {
       const result = await transport.sendMail({
@@ -58,6 +74,9 @@ export async function processPendingEmails() {
         { $set: { status: "SENT", sentAt: new Date(), lastError: undefined } }
       );
       sent += 1;
+      console.info(
+        `[Email] SMTP accepted recipient ${log.recipient}, booking ${log.idempotencyKey}; status SENT`
+      );
     } catch (error) {
       const attempts = log.attempts + 1;
       const status = attempts >= env.emailRetryLimit ? "FAILED" : "PENDING";
@@ -72,7 +91,10 @@ export async function processPendingEmails() {
         }
       );
       failed += status === "FAILED" ? 1 : 0;
-      console.error(`Email delivery failed for ${log.idempotencyKey}`);
+      const safeMessage = error instanceof Error ? error.message : "SMTP delivery failed";
+      console.error(
+        `[Email] Delivery ${status} - recipient ${log.recipient}, booking ${log.idempotencyKey}, attempt ${attempts}/${env.emailRetryLimit}: ${safeMessage}`
+      );
     }
   }
   return { processed: pending.length, sent, failed };

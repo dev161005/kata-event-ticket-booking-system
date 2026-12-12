@@ -48,10 +48,21 @@ async function bookingContext(bookingId) {
 
 async function enqueueSafely(entry) {
   try {
-    if (!env.emailEnabled) return { created: false, disabled: true };
-    return await enqueueEmail(entry);
+    if (!env.emailEnabled) {
+      console.warn(`[Email] Disabled - confirmation not queued for recipient ${entry.recipient}`);
+      return { created: false, disabled: true };
+    }
+    if (!env.emailHost || !env.emailUser || !env.emailPassword) {
+      console.error(`[Email] SMTP configuration incomplete - recipient ${entry.recipient}`);
+      return { created: false, configurationError: true };
+    }
+    const result = await enqueueEmail(entry);
+    console.info(
+      `[Email] Queue ${result.created ? "created" : "already existed"} - recipient ${entry.recipient}, booking ${entry.idempotencyKey}`
+    );
+    return result;
   } catch (error) {
-    console.error(`Email notification could not be queued: ${error.message}`);
+    console.error(`[Email] Notification could not be queued for recipient ${entry.recipient}: ${error.message}`);
     return { created: false, error: true };
   }
 }
@@ -62,12 +73,14 @@ export async function notifyBookingConfirmed({ bookingId, paymentId }) {
   const { booking, user, event } = context;
   const key = `booking-confirmed-${bookingId}`;
   const ticketUrl = clientLink(`/bookings/${bookingId}`);
+  const ticketReference = `EVT-${bookingId.toString().toUpperCase()}`;
   const details = [
     { label: "Customer", value: user.name },
     { label: "Event", value: event.name },
     { label: "Date and time", value: formatEventDate(event.eventDate, event.timezone) },
     { label: "Venue", value: event.venue },
     { label: "Booking reference", value: bookingId.toString() },
+    { label: "Digital ticket reference", value: ticketReference },
     { label: "Tickets", value: String(booking.tickets) },
     { label: "Total amount", value: paise(booking.totalPrice) },
     { label: "Payment status", value: "SUCCESS" },
@@ -82,7 +95,7 @@ export async function notifyBookingConfirmed({ bookingId, paymentId }) {
   await enqueueSafely({
     idempotencyKey: key,
     recipient: user.email,
-    subject: `Booking confirmed - ${event.name}`,
+    subject: "Your EventBook Booking Is Confirmed!",
     ...customerTemplate,
   });
 

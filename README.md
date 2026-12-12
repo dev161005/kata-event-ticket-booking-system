@@ -154,6 +154,8 @@ Email delivery uses Nodemailer and remains disabled by default. Set `EMAIL_ENABL
 
 The server stores notification jobs in MongoDB with unique idempotency keys. It retries temporary SMTP failures up to `EMAIL_RETRY_LIMIT`, marks permanent or exhausted delivery as `FAILED`, and marks an email `SENT` only after SMTP accepts the recipient. Booking confirmation and admin notification emails are queued after server-side payment confirmation; repeated verification and webhook events cannot create duplicate logs or delivery.
 
+For Gmail delivery from `devchaniyara05@gmail.com`, keep `EMAIL_HOST=smtp.gmail.com`, `EMAIL_PORT=587`, `EMAIL_SECURE=false`, `EMAIL_USER=devchaniyara05@gmail.com`, and set `EMAIL_PASSWORD` to that account's Gmail app password (not the normal sign-in password). Set `EMAIL_ENABLED=true` in `server/.env` after configuring the account.
+
 Cancellation notifications are queued only after the transaction successfully changes a booking to `cancelled`. Reminders use database-backed confirmed-booking state and persistent `reminder24SentAt` / `reminder2SentAt` timestamps, so cancellation and server restarts prevent duplicate delivery. Event date display uses the event's IANA `timezone` field, which defaults to `UTC`.
 
 ## Demo accounts

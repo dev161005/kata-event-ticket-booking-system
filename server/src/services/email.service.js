@@ -4,15 +4,22 @@ import { env } from "../config/env.js";
 export function createEmailTransport() {
   if (!env.emailEnabled) return null;
   if (!env.emailHost || !env.emailUser || !env.emailPassword) return null;
-  return nodemailer.createTransport({
-    host: env.emailHost,
-    port: env.emailPort,
-    secure: env.emailSecure,
-    auth: {
-      user: env.emailUser,
-      pass: env.emailPassword,
-    },
-  });
+  try {
+    const appPassword = env.emailPassword.replace(/\s+/g, "");
+    return nodemailer.createTransport({
+      host: env.emailHost,
+      port: env.emailPort,
+      secure: env.emailSecure,
+      auth: {
+        user: env.emailUser,
+        pass: appPassword,
+      },
+    });
+  } catch (error) {
+    const safeMessage = error instanceof Error ? error.message : "SMTP transporter creation failed";
+    console.error(`[Email] SMTP transporter creation failed: ${safeMessage}`);
+    return null;
+  }
 }
 
 function escapeHtml(value) {

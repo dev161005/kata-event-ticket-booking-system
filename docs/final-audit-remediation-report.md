@@ -193,3 +193,54 @@ The live application integration, standalone startup, database failure handling,
 - `docs/final-test-report.md` remains missing from the worktree despite staged add state.
 - Authentication rate limiting and safer session-storage design are unresolved.
 - The repository has no production security/deployment verification sufficient for a production-ready claim.
+
+## 12. Booking confirmation email remediation
+
+### Root cause
+
+The confirmation and queue implementation already resolved the registered-user recipient from the booking's database user record. The delivery gap was that email delivery defaulted to disabled, the SMTP environment was not configured in the runnable server environment, and successful repeated verification returned before attempting to queue a notification. The existing email template also did not expose a distinct digital ticket reference.
+
+### Files changed
+
+- `server/src/services/email-notification.service.js` - resolved the registered user as recipient, set the exact confirmation subject, added a digital ticket reference, and added safe queue diagnostics.
+- `server/src/services/email-queue.service.js` - added SMTP connection, queue, acceptance, retry, and final status logging.
+- `server/src/services/email.service.js` - guarded transporter creation and suppressed secret exposure.
+- `server/src/services/payment.service.js` - reattempted notification after repeated successful payment verification and duplicate successful webhooks; existing email idempotency prevents duplicate queue records.
+- `server/src/config/env.js` - provided the default sender address `EventBook <devchaniyara05@gmail.com>`.
+- `server/.env.example` - documented Gmail SMTP defaults.
+- `README.md` - documented Gmail configuration and App Password requirements.
+- `server/tests/unit/email-notifications.test.js` - added confirmation recipient, subject, and ticket-reference checks.
+- `server/tests/integration/payments.test.js` - added registered-recipient and duplicate-verification email-log coverage.
+
+### SMTP configuration
+
+Configure `server/.env` with:
+
+- `EMAIL_ENABLED=true`
+- `EMAIL_HOST=smtp.gmail.com`
+- `EMAIL_PORT=587`
+- `EMAIL_SECURE=false`
+- `EMAIL_USER=devchaniyara05@gmail.com`
+- `EMAIL_PASSWORD=<Gmail App Password>`
+- `EMAIL_FROM=EventBook <devchaniyara05@gmail.com>`
+
+Use a Gmail App Password. Never place the App Password in the frontend or source control.
+
+### Trigger location
+
+The confirmation queue trigger runs only after a valid signature and provider status are accepted and the payment/booking transaction has changed the records to `SUCCESS`/`confirmed`. It is called by the payment verification path and the captured/payment-captured webhook path. Recipient email is loaded from the booking's authenticated database user, never from the frontend payload.
+
+Failed and pending provider states do not queue booking confirmation mail. Email queue failures are isolated with `catch`; they do not reverse a confirmed payment or booking.
+
+### Duplicate protection
+
+Email queue records use `booking-confirmed-<bookingId>` and payment-specific keys. The unique email-log key prevents repeated verification and repeated webhook delivery from creating duplicate booking-confirmation records.
+
+### Test and delivery status
+
+- Backend targeted result: 2 test files passed, 20 tests passed.
+- Frontend result: 8 test files passed, 70 tests passed.
+- Frontend production build: passed.
+- Email unit and payment integration tests passed against an isolated disposable MongoDB database.
+- Actual external Gmail SMTP delivery was not verified because no SMTP App Password or real test Gmail account credentials were supplied in this environment.
+- The email queue will remain PENDING or remain unqueued until `EMAIL_ENABLED=true` and valid Gmail SMTP credentials are configured.

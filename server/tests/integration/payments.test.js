@@ -39,6 +39,7 @@ import Booking from "../../src/models/booking.model.js";
 import Event from "../../src/models/event.model.js";
 import Payment from "../../src/models/payment.model.js";
 import User from "../../src/models/user.model.js";
+import EmailLog from "../../src/models/email-log.model.js";
 import { generateAuthToken } from "../../src/utils/auth-token.js";
 import { createTestDatabaseUri } from "../helpers/database-uri.js";
 
@@ -106,6 +107,13 @@ beforeAll(async () => {
     RAZORPAY_WEBHOOK_SECRET: process.env.RAZORPAY_WEBHOOK_SECRET,
     PAYMENT_RESERVATION_EXPIRY_MS:
       process.env.PAYMENT_RESERVATION_EXPIRY_MS,
+    EMAIL_ENABLED: process.env.EMAIL_ENABLED,
+    EMAIL_HOST: process.env.EMAIL_HOST,
+    EMAIL_PORT: process.env.EMAIL_PORT,
+    EMAIL_USER: process.env.EMAIL_USER,
+    EMAIL_PASSWORD: process.env.EMAIL_PASSWORD,
+    EMAIL_FROM: process.env.EMAIL_FROM,
+    ADMIN_NOTIFICATION_EMAILS: process.env.ADMIN_NOTIFICATION_EMAILS,
   };
   process.env.JWT_SECRET = testSecret;
   process.env.PAYMENT_PROVIDER = "razorpay";
@@ -114,6 +122,13 @@ beforeAll(async () => {
   process.env.RAZORPAY_KEY_SECRET = keySecret;
   process.env.RAZORPAY_WEBHOOK_SECRET = webhookSecret;
   process.env.PAYMENT_RESERVATION_EXPIRY_MS = "600000";
+  process.env.EMAIL_ENABLED = "true";
+  process.env.EMAIL_HOST = "smtp.example.test";
+  process.env.EMAIL_PORT = "587";
+  process.env.EMAIL_USER = "devchaniyara05@gmail.com";
+  process.env.EMAIL_PASSWORD = "test-app-password";
+  process.env.EMAIL_FROM = "EventBook <devchaniyara05@gmail.com>";
+  process.env.ADMIN_NOTIFICATION_EMAILS = "";
   testDatabaseUri = createTestDatabaseUri(
     inject("mongoBaseUri"),
     "eventbook_razorpay_test"
@@ -124,6 +139,7 @@ beforeAll(async () => {
     Event.init(),
     Booking.init(),
     Payment.init(),
+    EmailLog.init(),
   ]);
 });
 
@@ -272,7 +288,7 @@ describe("Razorpay verification", () => {
     expect(response.body.booking.status).toBe("confirmed");
   });
   it("accepts a valid captured payment signature and confirms once", async () => {
-    const { token } = await createUser();
+    const { user, token } = await createUser();
     const event = await insertEvent();
     const checkoutResponse = await checkout(token, event.id, 2);
     const paymentId = checkoutResponse.body.payment.paymentId;
@@ -297,6 +313,12 @@ describe("Razorpay verification", () => {
     expect(second.status).toBe(200);
     expect(await Payment.findById(paymentId).then((item) => item.status)).toBe("SUCCESS");
     expect(await Booking.findById(checkoutResponse.body.booking.bookingId).then((item) => item.status)).toBe("confirmed");
+    const confirmationEmails = await EmailLog.find({
+      idempotencyKey: `booking-confirmed-${checkoutResponse.body.booking.bookingId}`,
+    });
+    expect(confirmationEmails).toHaveLength(1);
+    expect(confirmationEmails[0].recipient).toBe(user.email);
+    expect(confirmationEmails[0].subject).toBe("Your EventBook Booking Is Confirmed!");
   });
 
   it("rejects an invalid signature", async () => {
