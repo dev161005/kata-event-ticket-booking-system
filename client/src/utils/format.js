@@ -13,3 +13,14 @@ export function formatDate(date, options = {}) {
     ...options,
   }).format(new Date(date));
 }
+
+export function getEventStatus(event, now = new Date()) {
+  if (!event) return "upcoming";
+  if (event.isArchived) return "archived";
+  const start = new Date(event.eventDate).getTime();
+  const end = event.endDate ? new Date(event.endDate).getTime() : null;
+  const current = now.getTime();
+  if (end !== null && end <= current) return "past";
+  if (start <= current) return end === null || end > current ? "ongoing" : "past";
+  return "upcoming";
+}

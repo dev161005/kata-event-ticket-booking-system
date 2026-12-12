@@ -13,7 +13,8 @@
     "start:server": "npm run start --workspace server",
     "test": "npm run test:server && npm run test:client",
     "test:server": "npm run test --workspace server",
-    "test:client": "npm run test --workspace client"
+    "test:client": "npm run test --workspace client",
+    "seed:events": "npm run seed:events --workspace server"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

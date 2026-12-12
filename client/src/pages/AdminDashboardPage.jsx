@@ -3,9 +3,10 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Button from "../components/Button.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
+import EventImage from "../components/EventImage.jsx";
 import { addEventSeats, archiveEvent, listEvents } from "../services/eventService.js";
 import { getApiErrorMessage } from "../utils/apiError.js";
-import { formatDate, formatPrice } from "../utils/format.js";
+import { formatDate, formatPrice, getEventStatus } from "../utils/format.js";
 
 const pageSize = 20;
 
@@ -80,10 +81,10 @@ export default function AdminDashboardPage() {
   ];
 
   return (
-    <section className="mx-auto max-w-7xl px-5 py-10 sm:px-8 lg:px-10">
+    <section className="admin-page-container">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm font-bold uppercase tracking-[0.14em] text-brand-700">Event operations</p>
+          <p className="text-sm font-bold uppercase tracking-[0.14em] text-violet-700">Event operations</p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">Admin dashboard</h1>
           <p className="mt-2 text-sm text-slate-600">Manage events using your administrator account.</p>
         </div>
@@ -123,11 +124,16 @@ export default function AdminDashboardPage() {
               <tbody className="divide-y divide-slate-100">
                 {events.map((event) => (
                   <tr key={event.id}>
-                    <td className="px-5 py-4"><p className="font-semibold text-slate-900">{event.name}</p><p className="mt-1 text-xs text-slate-500">{event.category} · {event.venue}</p></td>
+                    <td className="px-5 py-4">
+                      <div className="flex min-w-52 items-center gap-3">
+                        <EventImage aspectClassName="aspect-[4/3] w-16 shrink-0" className="rounded-lg" event={event} />
+                        <div><p className="font-semibold text-slate-900">{event.name}</p><p className="mt-1 text-xs text-slate-500">{event.category} · {event.venue}</p></div>
+                      </div>
+                    </td>
                     <td className="px-5 py-4 text-slate-600">{formatDate(event.eventDate)}</td>
                     <td className="px-5 py-4 text-slate-600">{formatPrice(event.price)}</td>
                     <td className="px-5 py-4 text-slate-600">{event.availableSeats}/{event.totalSeats}</td>
-                    <td className="px-5 py-4"><StatusBadge status="active" /></td>
+                    <td className="px-5 py-4"><StatusBadge status={getEventStatus(event)} /></td>
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-2">
                         <Link className="font-semibold text-brand-700 hover:text-brand-800" to={`/admin/events/${event.id}/edit`}>Edit</Link>

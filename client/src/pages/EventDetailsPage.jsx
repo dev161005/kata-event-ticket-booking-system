@@ -5,7 +5,8 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { getEvent } from "../services/eventService.js";
 import { createBooking } from "../services/bookingService.js";
 import { getApiErrorMessage } from "../utils/apiError.js";
-import { formatDate, formatPrice } from "../utils/format.js";
+import { formatDate, formatPrice, getEventStatus } from "../utils/format.js";
+import EventImage from "../components/EventImage.jsx";
 
 export default function EventDetailsPage() {
   const { id } = useParams();
@@ -17,6 +18,10 @@ export default function EventDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const bookingUnavailable =
+    event?.isArchived ||
+    event?.availableSeats === 0 ||
+    ["past", "ongoing"].includes(getEventStatus(event));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -57,17 +62,19 @@ export default function EventDetailsPage() {
     return <p aria-live="polite" className="px-5 py-16 text-center text-slate-600">Loading event…</p>;
   }
   if (error && !event) {
-    return <section className="mx-auto max-w-3xl px-5 py-16"><p role="alert" className="rounded-xl bg-rose-50 p-4 text-rose-800">{error}</p></section>;
+    return <section className="page-container page-container--narrow py-12"><p role="alert" className="rounded-xl bg-rose-50 p-4 text-rose-800">{error}</p></section>;
   }
   if (!event) {
-    return <section className="mx-auto max-w-3xl px-5 py-16"><h1 className="text-2xl font-bold text-slate-950">Event not found</h1></section>;
+    return <section className="page-container page-container--narrow py-12"><h1 className="text-2xl font-bold text-slate-950">Event not found</h1></section>;
   }
 
   return (
-    <article className="mx-auto max-w-7xl px-5 py-10 sm:px-8 lg:px-10">
+    <article className="page-container py-8 sm:py-10">
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-        <div aria-hidden="true" className="flex min-h-56 items-end bg-gradient-to-br from-blue-100 via-slate-100 to-indigo-200 p-6 sm:min-h-80 sm:p-10">
-          <span className="rounded-full bg-white px-4 py-2 text-sm font-bold text-brand-800">{event.category}</span>
+        <div className="relative min-h-56 sm:min-h-80">
+          <EventImage aspectClassName="absolute inset-0 size-full" event={event} loading="eager" />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-transparent to-transparent" />
+          <span className="absolute bottom-6 left-6 rounded-full bg-white px-4 py-2 text-sm font-bold text-brand-800 sm:bottom-10 sm:left-10">{event.category}</span>
         </div>
         <div className="grid gap-10 p-6 sm:p-10 lg:grid-cols-[1fr_21rem]">
           <div>
@@ -80,7 +87,7 @@ export default function EventDetailsPage() {
             <p className="mt-3 max-w-3xl leading-7 text-slate-600">{event.description}</p>
             <p className="mt-5 text-sm text-slate-600">{event.availableSeats} seats available</p>
           </div>
-          <aside className="h-fit rounded-2xl border border-slate-200 bg-slate-50 p-5">
+          <aside className="h-fit rounded-2xl border border-violet-100 bg-violet-50/50 p-5">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-slate-500">Tickets from</p>
@@ -99,7 +106,15 @@ export default function EventDetailsPage() {
               value={tickets}
             />
             <p className="mt-3 flex justify-between text-sm text-slate-600"><span>Total</span><strong className="text-slate-900">{formatPrice(event.price * tickets)}</strong></p>
-            {user ? (
+            {bookingUnavailable ? (
+              <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
+                {event.isArchived
+                  ? "This event is no longer available."
+                  : event.availableSeats === 0
+                    ? "This event is sold out."
+                    : "This event has already started."}
+              </p>
+            ) : user ? (
               <button className="mt-4 min-h-11 w-full rounded-xl bg-brand-700 px-4 font-semibold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-60" disabled={submitting} onClick={bookTickets} type="button">
                 {submitting ? "Booking…" : "Book tickets"}
               </button>

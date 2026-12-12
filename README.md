@@ -130,8 +130,23 @@ Create a production client build with `npm run build:client`.
 | `MONGODB_URI` | `server/.env` | Required MongoDB connection string and database name. Local replica-set example: `mongodb://127.0.0.1:27017/eventbook?replicaSet=rs0`. |
 | `JWT_SECRET` | `server/.env` | Required signing secret with at least 32 UTF-8 bytes. Generate a unique value locally; do not use or publish a sample value. |
 | `JWT_EXPIRES_IN` | `server/.env` | `jsonwebtoken` expiration duration, for example `1h`; defaults to `1h`. |
+| `AUTH_LOGIN_RATE_LIMIT_MAX` | `server/.env` | Maximum login attempts per IP in the login window; defaults to `5`. |
+| `AUTH_LOGIN_RATE_LIMIT_WINDOW_MS` | `server/.env` | Login fixed-window duration in milliseconds; defaults to `900000` (15 minutes). |
+| `AUTH_REGISTRATION_RATE_LIMIT_MAX` | `server/.env` | Maximum registration attempts per IP in the registration window; defaults to `5`. |
+| `AUTH_REGISTRATION_RATE_LIMIT_WINDOW_MS` | `server/.env` | Registration fixed-window duration in milliseconds; defaults to `3600000` (1 hour). |
 
 The committed `.env.example` files contain no account credentials. Change local values as appropriate, keep real `.env` files private, and never paste connection strings or JWT secrets into documentation or issue reports. `VITE_API_URL` is bundled into the frontend at build time and must point to the matching API deployment.
+
+## Demo accounts
+
+Use these sample accounts only in a demo or local database where the accounts have been provisioned:
+
+| Role | Email | Password |
+| --- | --- | --- |
+| User | `user@gmail.com` | `user@123` |
+| Admin | `admin@gmail.com` | `admin@123` |
+
+Public registration always creates a normal user. An administrator account must be provisioned in the database by an authorized administrator or database operator; do not add admin selection to public registration.
 
 ## Project structure
 
@@ -347,8 +362,11 @@ Client tests mock the API service boundary for deterministic interaction checks.
 - JWTs use HS256, require a 32-byte-or-longer secret, and are checked against the current database user on protected requests.
 - Admin routes check the user's current database role. Frontend route guards are navigation UX, not a security boundary.
 - Event and booking request values are validated; MongoDB query filters do not accept arbitrary client-supplied ownership.
-- CORS allows the configured `CLIENT_URL`; this is not a substitute for authentication or authorization.
-- Login and registration rate limiting is not implemented.
+- CORS allows origins from the exact configured `CLIENT_URL`; this is not a substitute for authentication or authorization.
+- Login and registration requests are limited per client IP using fixed windows configured by `AUTH_LOGIN_RATE_LIMIT_*` and `AUTH_REGISTRATION_RATE_LIMIT_*`.
+- API responses include baseline browser security headers, and production unexpected-error responses do not expose stack traces or internal details.
+- Startup validates required MongoDB, JWT, port, and CORS configuration.
+- Login failures use the same invalid-email-or-password response for unknown users and incorrect passwords.
 - Frontend JWT storage uses `sessionStorage`, which is accessible to same-origin JavaScript. Production deployments should apply strong XSS defenses and consider a secure, HttpOnly cookie architecture.
 - See [docs/final-project-report.md](docs/final-project-report.md) for the security review and known limitations.
 

@@ -56,7 +56,8 @@ export default function MyBookingsPage() {
   };
 
   return (
-    <section className="mx-auto max-w-5xl px-5 py-10 sm:px-8">
+    <section className="page-container page-container--medium py-8 sm:py-10">
+      <div className="mb-7 h-1.5 w-20 rounded-full bg-violet-600" />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-bold uppercase tracking-[0.14em] text-brand-700">Your account</p>

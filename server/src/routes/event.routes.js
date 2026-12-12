@@ -5,6 +5,7 @@ import {
   getById,
   list,
   remove,
+  searchImage,
   update,
 } from "../controllers/event.controller.js";
 import { authenticate } from "../middleware/authenticate.js";
@@ -13,6 +14,7 @@ import { requireAdmin } from "../middleware/require-admin.js";
 const router = Router();
 
 router.get("/", list);
+router.post("/image-search", authenticate, requireAdmin, searchImage);
 router.get("/:id", getById);
 router.post("/", authenticate, requireAdmin, create);
 router.put("/:id", authenticate, requireAdmin, update);

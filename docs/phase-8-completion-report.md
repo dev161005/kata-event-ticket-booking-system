@@ -62,8 +62,10 @@ Mock event data is in `client/src/data/mockEvents.js`; `mockEventService.js`, `m
 
 Demo sign-in credentials:
 
-- User: `demo@eventbook.test` / `password123`
-- Admin: `admin@eventbook.test` / `admin123`
+- User: `user@gmail.com` / `user@123`
+- Admin: `admin@gmail.com` / `admin@123`
+
+These are demo credentials and only work after the corresponding accounts are provisioned in the local/demo database. Public registration always creates a normal user.
 
 ## 7. TDD evidence
 

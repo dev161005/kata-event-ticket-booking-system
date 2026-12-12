@@ -15,6 +15,7 @@ import {
 import { connectToDatabase } from "../../src/config/database.js";
 import User from "../../src/models/user.model.js";
 import app from "../../src/app.js";
+import { resetAuthRateLimits } from "../../src/middleware/auth-rate-limit.js";
 import { createTestDatabaseUri } from "../helpers/database-uri.js";
 
 const testSecret = "phase3-integration-test-secret-0123456789";
@@ -85,10 +86,17 @@ let testDatabaseUri;
 let middlewareApp;
 let originalJwtSecret;
 let originalJwtExpiresIn;
+let originalLoginLimitMax;
+let originalRegistrationLimitMax;
 
 beforeAll(async () => {
   originalJwtSecret = process.env.JWT_SECRET;
   originalJwtExpiresIn = process.env.JWT_EXPIRES_IN;
+  originalLoginLimitMax = process.env.AUTH_LOGIN_RATE_LIMIT_MAX;
+  originalRegistrationLimitMax =
+    process.env.AUTH_REGISTRATION_RATE_LIMIT_MAX;
+  process.env.AUTH_LOGIN_RATE_LIMIT_MAX = "3";
+  process.env.AUTH_REGISTRATION_RATE_LIMIT_MAX = "3";
   process.env.JWT_SECRET = testSecret;
   process.env.JWT_EXPIRES_IN = "2h";
   testDatabaseUri = createTestDatabaseUri(
@@ -100,6 +108,7 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
+  resetAuthRateLimits();
   await Promise.all(
     Object.values(mongoose.connection.collections).map((collection) =>
       collection.deleteMany({})
@@ -118,6 +127,17 @@ afterAll(async () => {
     delete process.env.JWT_EXPIRES_IN;
   } else {
     process.env.JWT_EXPIRES_IN = originalJwtExpiresIn;
+  }
+  if (originalLoginLimitMax === undefined) {
+    delete process.env.AUTH_LOGIN_RATE_LIMIT_MAX;
+  } else {
+    process.env.AUTH_LOGIN_RATE_LIMIT_MAX = originalLoginLimitMax;
+  }
+  if (originalRegistrationLimitMax === undefined) {
+    delete process.env.AUTH_REGISTRATION_RATE_LIMIT_MAX;
+  } else {
+    process.env.AUTH_REGISTRATION_RATE_LIMIT_MAX =
+      originalRegistrationLimitMax;
   }
 });
 
@@ -205,11 +225,51 @@ describe("POST /api/auth/register", () => {
     expect(response.body.user.role).toBe("user");
     expect(await User.countDocuments({ role: "admin" })).toBe(0);
   });
+
+  it("rate limits repeated registration attempts", async () => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const response = await request(app).post("/api/auth/register").send(
+        registrationData({
+          email: `limited-${attempt}@example.com`,
+        })
+      );
+      expect([201, 400]).toContain(response.status);
+    }
+
+    const blocked = await request(app).post("/api/auth/register").send(
+      registrationData({
+        email: "limited-blocked@example.com",
+      })
+    );
+
+    expect(blocked.status).toBe(429);
+    expect(blocked.body).toEqual({
+      success: false,
+      message: "Too many registration attempts. Please try again later.",
+    });
+    expect(blocked.headers["retry-after"]).toBeDefined();
+  });
 });
 
 describe("POST /api/auth/login", () => {
   beforeEach(async () => {
     await request(app).post("/api/auth/register").send(registrationData());
+  });
+
+  it("rate limits repeated login attempts", async () => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const response = await login({ password: "wrong-password" });
+      expect(response.status).toBe(401);
+    }
+
+    const blocked = await login({ password: "wrong-password" });
+
+    expect(blocked.status).toBe(429);
+    expect(blocked.body).toEqual({
+      success: false,
+      message: "Too many login attempts. Please try again later.",
+    });
+    expect(blocked.headers["retry-after"]).toBeDefined();
   });
 
   it("returns a signed JWT and safe user profile", async () => {

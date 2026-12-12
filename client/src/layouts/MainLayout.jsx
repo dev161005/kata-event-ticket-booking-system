@@ -10,7 +10,7 @@ export default function MainLayout() {
     <div className="flex min-h-screen flex-col">
       <Header />
       {error && (
-        <div className="mx-auto mt-4 flex w-full max-w-7xl items-center justify-between gap-4 px-5 sm:px-8 lg:px-10" role="alert">
+        <div className="page-container mt-4 flex items-center justify-between gap-4" role="alert">
           <p className="text-sm text-rose-700">{error}</p>
           <button className="shrink-0 text-sm font-semibold text-brand-700 underline" onClick={retrySessionCheck} type="button">Retry</button>
         </div>

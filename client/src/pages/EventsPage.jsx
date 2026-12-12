@@ -5,8 +5,9 @@ import EmptyState from "../components/EmptyState.jsx";
 import EventGrid from "../components/EventGrid.jsx";
 import { listEvents } from "../services/eventService.js";
 import { getApiErrorMessage } from "../utils/apiError.js";
+import LoadingSkeleton from "../components/LoadingSkeleton.jsx";
 
-const categories = ["Music", "Food", "Technology", "Arts", "Community"];
+const categories = ["Music", "Conference", "Sports", "Theatre", "Arts", "Technology", "Festival", "Business", "Entertainment", "Food", "Community"];
 const pageSize = 20;
 
 export default function EventsPage() {
@@ -88,9 +89,9 @@ export default function EventsPage() {
     });
 
   return (
-    <section className="mx-auto max-w-7xl px-5 py-10 sm:px-8 lg:px-10">
+    <section className="page-container py-8 sm:py-10">
       <div className="max-w-3xl">
-        <p className="text-sm font-bold uppercase tracking-[0.16em] text-brand-700">Find something memorable</p>
+        <p className="text-sm font-bold uppercase tracking-[0.16em] text-violet-700">Find something memorable</p>
         <h1 className="mt-2 text-4xl font-bold tracking-tight text-slate-950">Find your next experience</h1>
         <p className="mt-3 text-slate-600">Search upcoming events and narrow things down to what you love.</p>
       </div>
@@ -155,7 +156,7 @@ export default function EventsPage() {
 
       <div className="mt-4">
         {loading ? (
-          <p aria-live="polite" className="py-10 text-center text-slate-600">Loading events…</p>
+          <LoadingSkeleton className="sm:grid-cols-2 lg:grid-cols-3" rows={6} />
         ) : error ? (
           <p aria-live="polite" role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-800">{error}</p>
         ) : events.length ? (

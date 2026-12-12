@@ -1,6 +1,17 @@
 import { env } from "../config/env.js";
 
 export function errorHandler(error, _request, response, _next) {
+  if (
+    error instanceof SyntaxError &&
+    error.status === 400 &&
+    Object.prototype.hasOwnProperty.call(error, "body")
+  ) {
+    return response.status(400).json({
+      success: false,
+      message: "Malformed JSON request body",
+    });
+  }
+
   const status =
     Number.isInteger(error.status) && error.status >= 400 && error.status <= 599
       ? error.status

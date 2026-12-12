@@ -1,66 +1,113 @@
-import { LogOut, Ticket } from "lucide-react";
-import { Link } from "react-router-dom";
+import { LogOut, Menu, Search, Ticket, X } from "lucide-react";
+import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import Button from "./Button.jsx";
 
 export default function Header() {
   const { user, loading, logout } = useAuth();
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+
+  const navigationLink = (label, to, active = false) => (
+    <Link
+      aria-current={active ? "page" : undefined}
+      className={`home-nav-link ${active ? "home-nav-link--active" : ""}`}
+      onClick={() => setOpen(false)}
+      to={to}
+    >
+      {label}
+    </Link>
+  );
 
   return (
-    <header className="border-b border-slate-200 bg-white">
-      <div className="mx-auto flex min-h-18 max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3 sm:px-8 lg:px-10">
+    <header className="sticky top-0 z-40 border-b border-violet-100 bg-white/95 backdrop-blur">
+      <div className="page-container relative flex min-h-[76px] items-center justify-between gap-3 py-3 lg:min-h-[82px]">
         <Link
           aria-label="EventBook home"
-          className="flex items-center gap-2.5 text-lg font-bold tracking-tight text-slate-950"
+          className="flex shrink-0 items-center gap-2.5 text-lg font-extrabold tracking-tight text-slate-950 sm:text-xl"
+          onClick={() => setOpen(false)}
           to="/"
         >
-          <span className="flex size-9 items-center justify-center rounded-xl bg-brand-700 text-white">
-            <Ticket aria-hidden="true" size={19} />
+          <span className="flex size-10 items-center justify-center rounded-xl bg-violet-700 text-white shadow-md shadow-violet-900/20">
+            <Ticket aria-hidden="true" size={22} />
           </span>
           EventBook
         </Link>
 
         <nav
           aria-label="Main navigation"
-          className="order-3 flex w-full gap-5 overflow-x-auto whitespace-nowrap pb-1 text-sm font-medium sm:order-none sm:w-auto sm:pb-0"
+          className={`${open ? "flex" : "hidden lg:flex"} absolute left-0 right-0 top-full z-50 order-3 flex-col gap-1 rounded-2xl border border-violet-100 bg-white p-3 shadow-xl shadow-violet-950/10 lg:static lg:order-none lg:w-auto lg:flex-row lg:items-center lg:gap-7 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none`}
         >
-          <Link className="text-slate-700 hover:text-brand-700" to="/">Home</Link>
-          <Link className="text-slate-700 hover:text-brand-700" to="/events">Browse events</Link>
-          {!loading && user && (
-            <Link className="text-slate-700 hover:text-brand-700" to="/my-bookings">
-              My bookings
-            </Link>
-          )}
-          {!loading && user?.role === "admin" && (
-            <Link className="text-slate-700 hover:text-brand-700" to="/admin">
-              Admin
-            </Link>
-          )}
-          <Link className="text-slate-700 hover:text-brand-700" to="/#about">
-            About
-          </Link>
+          {navigationLink("Home", "/", pathname === "/")}
+          {navigationLink("Events", "/events", pathname.startsWith("/events"))}
+          {!loading && user && navigationLink("My Bookings", "/my-bookings", pathname.startsWith("/my-bookings") || pathname.startsWith("/bookings"))}
+          {!loading && user?.role === "admin" && navigationLink("Admin", "/admin", pathname.startsWith("/admin"))}
+          {navigationLink("About", "/#about")}
+          {navigationLink("Contact", "/#contact")}
+          <div className="mt-2 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 lg:hidden">
+            {!loading && user ? (
+              <>
+                <span className="col-span-2 px-2 py-1 text-sm font-medium text-slate-500">{user.name}</span>
+                <Button className="col-span-2" onClick={logout} variant="secondary">
+                  <LogOut aria-hidden="true" size={16} /> Sign out
+                </Button>
+              </>
+            ) : loading ? (
+              <span className="col-span-2 px-2 py-2 text-sm text-slate-500">Checking session…</span>
+            ) : (
+              <>
+                <Link className="flex min-h-11 items-center justify-center rounded-xl border border-violet-200 font-semibold text-violet-800" onClick={() => setOpen(false)} to="/login">
+                  Login
+                </Link>
+                <Link className="flex min-h-11 items-center justify-center rounded-xl bg-violet-700 font-semibold text-white" onClick={() => setOpen(false)} to="/register">
+                  Register
+                </Link>
+              </>
+            )}
+          </div>
         </nav>
 
-        {loading ? (
-          <span aria-live="polite" className="text-sm text-slate-500">Checking session…</span>
-        ) : user ? (
-          <div className="flex items-center gap-2">
-            <span className="hidden text-sm font-medium text-slate-600 md:inline">{user.name}</span>
-            <Button className="min-h-10 px-3" onClick={logout} variant="secondary">
-              <LogOut aria-hidden="true" size={15} />
-              <span className="sr-only sm:not-sr-only">Sign out</span>
-            </Button>
+        <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
+          <Link
+            aria-label="Search events"
+            className="flex size-10 items-center justify-center rounded-full text-slate-700 transition hover:bg-violet-50 hover:text-violet-700 focus-visible:outline-2 focus-visible:outline-violet-700"
+            to="/events"
+          >
+            <Search aria-hidden="true" size={20} />
+          </Link>
+          <div className="hidden items-center gap-2 lg:flex">
+            {!loading && user ? (
+              <>
+                <span className="max-w-32 truncate text-sm font-medium text-slate-600">{user.name}</span>
+                <Button className="min-h-10 px-3" onClick={logout} variant="secondary">
+                  <LogOut aria-hidden="true" size={15} />
+                  <span>Sign out</span>
+                </Button>
+              </>
+            ) : loading ? (
+              <span aria-live="polite" className="text-sm text-slate-500">Checking session…</span>
+            ) : (
+              <>
+                <Link className="inline-flex min-h-10 items-center rounded-xl border border-violet-700 px-4 text-sm font-semibold text-violet-800 transition hover:bg-violet-50" to="/login">
+                  Login
+                </Link>
+                <Link className="inline-flex min-h-10 items-center rounded-xl bg-violet-700 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-800" to="/register">
+                  Register
+                </Link>
+              </>
+            )}
           </div>
-        ) : (
-          <div className="flex items-center gap-2">
-            <Link className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50" to="/login">
-              Sign in
-            </Link>
-            <Link className="rounded-xl bg-brand-700 px-3 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 sm:px-4" to="/register">
-              Join free
-            </Link>
-          </div>
-        )}
+          <button
+            aria-expanded={open}
+            aria-label={open ? "Close navigation" : "Open navigation"}
+            className="flex size-10 items-center justify-center rounded-xl border border-slate-200 text-slate-700 lg:hidden"
+            onClick={() => setOpen((value) => !value)}
+            type="button"
+          >
+            {open ? <X aria-hidden="true" size={20} /> : <Menu aria-hidden="true" size={20} />}
+          </button>
+        </div>
       </div>
     </header>
   );

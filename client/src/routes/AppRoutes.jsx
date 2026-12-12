@@ -12,6 +12,9 @@ import LoginPage from "../pages/LoginPage.jsx";
 import MyBookingsPage from "../pages/MyBookingsPage.jsx";
 import NotFoundPage from "../pages/NotFoundPage.jsx";
 import RegisterPage from "../pages/RegisterPage.jsx";
+import AdminLayout from "../layouts/AdminLayout.jsx";
+import ManageEventsPage from "../pages/ManageEventsPage.jsx";
+import SeatManagementPage from "../pages/SeatManagementPage.jsx";
 
 export default function AppRoutes() {
   return (
@@ -26,12 +29,16 @@ export default function AppRoutes() {
           <Route path="my-bookings" element={<MyBookingsPage />} />
           <Route path="bookings/:id" element={<BookingDetailsPage />} />
         </Route>
-        <Route element={<AdminRoute />}>
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+      <Route element={<AdminRoute />}>
+        <Route element={<AdminLayout />}>
           <Route path="admin" element={<AdminDashboardPage />} />
+          <Route path="admin/events" element={<ManageEventsPage />} />
           <Route path="admin/events/new" element={<AdminEventFormPage />} />
           <Route path="admin/events/:id/edit" element={<AdminEventFormPage />} />
+          <Route path="admin/seats" element={<SeatManagementPage />} />
         </Route>
-        <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
   );

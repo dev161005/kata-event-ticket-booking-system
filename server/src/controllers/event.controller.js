@@ -13,6 +13,7 @@ import {
   validateSeatQuantity,
   validateUpdateEventInput,
 } from "../validators/event.validator.js";
+import { findEventImage } from "../services/event-image.service.js";
 
 function respondError(response, status, message) {
   return response.status(status).json({ success: false, message });
@@ -36,16 +37,26 @@ export async function create(req, res) {
   if (validation.error) {
     return respondError(res, 400, validation.error);
   }
-
   try {
     const result = await createEvent(validation.value, req.user._id);
     if (result.conflict) {
       return respondError(res, 409, "An event with this eventCode already exists");
     }
     return res.status(201).json({ success: true, event: result.event });
-  } catch {
-    return respondInternalError(res, "Event creation failed");
+  } catch (error) {
+    return respondInternalError(res, `Event creation failed: ${error?.message || "unknown error"}`);
   }
+}
+
+export async function searchImage(req, res) {
+  const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+  const category = typeof req.body?.category === "string" ? req.body.category.trim() : "";
+  const description = typeof req.body?.description === "string" ? req.body.description.trim() : "";
+  if (!name || !category) {
+    return respondError(res, 400, "name and category are required");
+  }
+  const image = await findEventImage({ name, category, description });
+  return res.status(200).json({ success: true, image });
 }
 
 export async function list(req, res) {

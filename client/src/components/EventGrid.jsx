@@ -1,10 +1,24 @@
 import EventCard from "./EventCard.jsx";
 
-export default function EventGrid({ events }) {
+export default function EventGrid({
+  events,
+  columns = 3,
+  compact = false,
+  startIndex = 0,
+  ariaLabel,
+}) {
+  const columnLayout = columns === 4
+    ? "sm:grid-cols-2 lg:grid-cols-4"
+    : "sm:grid-cols-2 lg:grid-cols-3";
+
   return (
-    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      {events.map((event) => (
-        <EventCard event={event} key={event.id} />
+    <div
+      aria-label={ariaLabel}
+      className={`grid gap-5 ${columnLayout}`}
+      role={ariaLabel ? "region" : undefined}
+    >
+      {events.map((event, index) => (
+        <EventCard compact={compact} event={event} imageIndex={startIndex + index} key={event.id} />
       ))}
     </div>
   );

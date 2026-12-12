@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,6 +21,7 @@ const services = vi.hoisted(() => ({
     getEvent: vi.fn(),
     listEvents: vi.fn(),
     updateEvent: vi.fn(),
+    searchEventImage: vi.fn(),
   },
   bookings: {
     cancelBooking: vi.fn(),
@@ -165,6 +167,11 @@ beforeEach(() => {
   });
   services.events.archiveEvent.mockResolvedValue(event);
   services.events.addEventSeats.mockResolvedValue(event);
+  services.events.searchEventImage.mockResolvedValue({
+    imageUrl: "/images/homepage/concert-live.webp",
+    imageAlt: "Test event image",
+    imageSource: "local-category-fallback",
+  });
   services.bookings.listMyBookings.mockImplementation(async () => ({
     bookings: apiBookings,
     pagination: { page: 1, limit: 20, total: apiBookings.length, totalPages: 1 },
@@ -180,21 +187,140 @@ beforeEach(() => {
 });
 
 describe("application shell", () => {
-  it("renders the EventBook homepage and primary navigation", async () => {
+  it("uses a consistent responsive content container on public and account pages", async () => {
+    const home = renderAt("/");
+    expect(home.container.querySelector(".home-hero-content")).toHaveClass("page-container");
+    home.unmount();
+
+    renderAt("/events");
+    expect(screen.getByRole("heading", { name: /find your next experience/i }).closest("section")).toHaveClass("page-container");
+    cleanup();
+
+    renderAt("/login");
+    expect(screen.getByRole("heading", { name: /sign in to eventbook/i }).closest("section")).toHaveClass("page-container");
+  });
+
+  it("uses the matching content width variants for booking and admin screens", async () => {
+    sessionStorage.setItem("eventbook.authToken", "test-token");
+    services.auth.getCurrentUser.mockResolvedValue(user);
+    renderAt("/my-bookings");
+    await waitFor(() => expect(screen.getByRole("heading", { name: /my bookings/i })).toBeInTheDocument());
+    expect(screen.getByRole("heading", { name: /my bookings/i }).closest("section")).toHaveClass("page-container", "page-container--medium");
+    cleanup();
+
+    renderAt(`/bookings/${confirmedBooking.id}`);
+    await waitFor(() => expect(screen.getByRole("heading", { name: /booking details/i })).toBeInTheDocument());
+    expect(screen.getByRole("heading", { name: /booking details/i }).closest("section")).toHaveClass("page-container", "page-container--narrow");
+    cleanup();
+
+    services.auth.getCurrentUser.mockResolvedValue(admin);
+    renderAt("/admin/events/new");
+    await waitFor(() => expect(screen.getByRole("heading", { name: /create event/i })).toBeInTheDocument());
+    expect(screen.getByRole("heading", { name: /create event/i }).closest("section")).toHaveClass("admin-page-container", "admin-page-container--medium");
+  });
+
+  it("renders the redesigned public visual shell", async () => {
     render(<App />);
 
-    expect(screen.getByRole("link", { name: "EventBook home" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 1, name: /make room for moments that matter/i })).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: /main/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "About" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /discover & book amazing events/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Featured Events" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Upcoming Events" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Get the Best Event Experience" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: event.name })).toBeInTheDocument();
+    await waitFor(() => expect(services.events.listEvents).toHaveBeenCalledWith(
+      expect.objectContaining({ limit: 8, sortBy: "date", order: "asc", startDate: expect.any(String) }),
+      expect.any(Object)
+    ));
+    expect(screen.getAllByRole("link", { name: /book now/i })).toHaveLength(4);
+    expect(screen.getByRole("region", { name: "Featured events" }).querySelectorAll("article")).toHaveLength(4);
+    expect(screen.getByRole("region", { name: "Upcoming events" }).querySelectorAll("article")).toHaveLength(4);
+    expect(screen.getByRole("link", { name: /browse all events/i })).toHaveAttribute("href", "/events");
+    expect(screen.getByRole("link", { name: /view calendar/i })).toHaveAttribute("href", "/events");
+    expect(screen.getAllByRole("link", { name: /book now/i })[0]).toHaveAttribute("href", `/events/${event.id}`);
+  });
+
+  it("renders the EventBook homepage and primary navigation", async () => {
+    render(<App />);
+    expect(screen.getAllByRole("link", { name: "EventBook home" })).toHaveLength(2);
+    expect(screen.getByRole("heading", { level: 1, name: /discover & book amazing events/i })).toBeInTheDocument();
+    const mainNavigation = within(screen.getByRole("navigation", { name: "Main navigation" }));
+    expect(mainNavigation.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+    expect(mainNavigation.getByRole("link", { name: "Events" })).toHaveAttribute("href", "/events");
+    expect(mainNavigation.getByRole("link", { name: "About" })).toHaveAttribute("href", "/#about");
+    expect(mainNavigation.getByRole("link", { name: "Contact" })).toHaveAttribute("href", "/#contact");
+    expect(screen.getByRole("link", { name: "Search events" })).toHaveAttribute("href", "/events");
+    expect(await screen.findByRole("heading", { name: event.name })).toBeInTheDocument();
+  });
+
+  it("submits homepage search using the existing event-search query", async () => {
+    render(<App />);
+    fireEvent.change(screen.getByRole("searchbox", { name: /search events/i }), {
+      target: { value: "jazz venue" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /search events/i }));
+
+    expect(await screen.findByRole("heading", { name: /find your next experience/i })).toBeInTheDocument();
+    await waitFor(() => expect(services.events.listEvents).toHaveBeenLastCalledWith(
+      expect.objectContaining({ search: "jazz venue" }),
+      expect.any(Object)
+    ));
+  });
+
+  it("cycles through the hero imagery with working arrow and slide controls", () => {
+    render(<App />);
+    expect(screen.getByAltText("Audience watching a live concert beneath stage lights")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Next hero image" }));
+    expect(screen.getByAltText("Crowd gathered for an outdoor music festival")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show slide 3" }));
+    expect(screen.getByAltText("Live music performance in a packed venue")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show slide 3" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("renders fewer than four API events without duplicating them in the upcoming section", async () => {
+    services.events.listEvents.mockResolvedValue({
+      events: [event, indieEvent, foodEvent],
+      pagination: { page: 1, limit: 8, total: 3, totalPages: 1 },
+    });
+    render(<App />);
+
+    await screen.findByRole("heading", { name: foodEvent.name });
+    expect(screen.getByRole("region", { name: "Featured events" }).querySelectorAll("article")).toHaveLength(3);
+    expect(screen.queryByRole("region", { name: "Upcoming events" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /more events are on the way/i })).toBeInTheDocument();
+  });
+
+  it("opens mobile navigation with the existing login and register routes", () => {
+    render(<App />);
+    const menuButton = screen.getByRole("button", { name: "Open navigation" });
+    fireEvent.click(menuButton);
+
+    expect(screen.getByRole("button", { name: "Close navigation" })).toHaveAttribute("aria-expanded", "true");
+    const mainNavigation = within(screen.getByRole("navigation", { name: "Main navigation" }));
+    expect(mainNavigation.getByRole("link", { name: "Login" })).toHaveAttribute("href", "/login");
+    expect(mainNavigation.getByRole("link", { name: "Register" })).toHaveAttribute("href", "/register");
+  });
+
+  it("routes hero categories into the matching event filters and disables unavailable newsletter signup", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("link", { name: "Concerts" }));
+
+    expect(await screen.findByRole("heading", { name: /find your next experience/i })).toBeInTheDocument();
+    await waitFor(() => expect(services.events.listEvents).toHaveBeenLastCalledWith(
+      expect.objectContaining({ category: "Music" }),
+      expect.any(Object)
+    ));
+
+    cleanup();
+    render(<App />);
+    expect(screen.getByRole("button", { name: /subscribe/i })).toBeDisabled();
   });
 
   it("shows a not-found page for unknown routes and returns home", async () => {
     renderAt("/unknown-page");
     expect(screen.getByRole("heading", { level: 1, name: "This page is not here yet." })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("link", { name: "Back to home" }));
-    expect(screen.getByRole("heading", { level: 1, name: /make room for moments that matter/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: /discover & book amazing events/i })).toBeInTheDocument();
   });
 });
 
@@ -202,8 +328,16 @@ describe("API-backed event discovery", () => {
   it("navigates from the home page to event discovery", async () => {
     render(<App />);
     expect(await screen.findByRole("heading", { name: event.name })).toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole("link", { name: /browse events/i })[0]);
+    fireEvent.click(screen.getByRole("link", { name: /browse all events/i }));
     expect(await screen.findByRole("heading", { name: /find your next experience/i })).toBeInTheDocument();
+  });
+
+  it("opens the existing ticket booking flow from a featured event", async () => {
+    render(<App />);
+    fireEvent.click((await screen.findAllByRole("link", { name: /book now/i }))[0]);
+
+    expect(await screen.findByRole("heading", { name: "About this event" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /sign in to continue/i })).toHaveAttribute("href", "/login");
   });
 
   it("filters event cards by a partial event name through the event API", async () => {
@@ -261,6 +395,37 @@ describe("API-backed event discovery", () => {
 });
 
 describe("API-backed accounts and bookings", () => {
+  it("renders accessible redesigned sign-in and password visibility controls", () => {
+    renderAt("/login");
+
+    expect(screen.getByRole("form", { name: /sign in/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/^email$/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^password$/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /show password/i })).toBeInTheDocument();
+  });
+
+  it("renders accessible registration fields and password confirmation", () => {
+    renderAt("/register");
+
+    expect(screen.getByRole("form", { name: /create account/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^email$/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^password$/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/confirm password/i)).toBeInTheDocument();
+  });
+
+  it("reserves space after leading icons in sign-in and registration fields", () => {
+    const { unmount } = renderAt("/register");
+
+    expect(screen.getByLabelText(/^name$/i)).toHaveClass("form-control-with-icon");
+    expect(screen.getByLabelText(/^email$/i)).toHaveClass("form-control-with-icon");
+    unmount();
+
+    renderAt("/login");
+    expect(screen.getByLabelText(/^email$/i)).toHaveClass("form-control-with-icon");
+    expect(screen.getByLabelText(/^password$/i)).toHaveClass("form-control-with-icon");
+  });
+
   it("shows client-side login validation without submitting invalid credentials", async () => {
     renderAt("/login");
     fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
@@ -353,6 +518,17 @@ describe("API-backed accounts and bookings", () => {
 });
 
 describe("API-backed administration", () => {
+  it("renders the enhanced admin shell and operational navigation", async () => {
+    renderAt("/login");
+    signInAs(admin.email);
+
+    expect(await screen.findByRole("heading", { name: /admin dashboard/i })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: /admin navigation/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /manage events/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /add new event/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /seat management/i })).toBeInTheDocument();
+  });
+
   it("allows an administrator account to open event management", async () => {
     renderAt("/login");
     signInAs(admin.email);
@@ -390,6 +566,23 @@ describe("API-backed administration", () => {
       price: 4250,
       totalSeats: 100,
     }));
+  });
+
+  it("searches and manually replaces the event image in the admin form", async () => {
+    renderAt("/login");
+    signInAs(admin.email);
+    await screen.findByRole("heading", { name: /admin dashboard/i });
+    fireEvent.click(screen.getByRole("link", { name: /create event/i }));
+    fireEvent.change(screen.getByLabelText(/event name/i), { target: { value: "Cricket Championship" } });
+    fireEvent.change(screen.getByLabelText(/^category$/i), { target: { value: "Sports" } });
+    fireEvent.click(screen.getByRole("button", { name: /find matching image/i }));
+    await waitFor(() => expect(services.events.searchEventImage).toHaveBeenCalledWith(expect.objectContaining({
+      name: "Cricket Championship",
+      category: "Sports",
+    })));
+    expect(await screen.findByLabelText(/image url/i)).toHaveValue("/images/homepage/concert-live.webp");
+    fireEvent.change(screen.getByLabelText(/image url/i), { target: { value: "https://example.test/cricket.jpg" } });
+    expect(screen.getByLabelText(/image url/i)).toHaveValue("https://example.test/cricket.jpg");
   });
 
   it("updates an event using only backend-allowed mutable fields", async () => {

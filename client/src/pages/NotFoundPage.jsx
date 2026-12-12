@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 
 export default function NotFoundPage() {
   return (
-    <section className="mx-auto max-w-7xl px-5 py-24 text-center sm:px-8">
+    <section className="page-container py-20 text-center sm:py-24">
       <p className="text-sm font-bold uppercase tracking-[0.16em] text-brand-700">
         Page not found
       </p>

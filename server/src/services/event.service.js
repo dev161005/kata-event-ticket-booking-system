@@ -1,11 +1,29 @@
 import Event from "../models/event.model.js";
+import { findEventImage, getCategoryFallback, isValidImageUrl } from "./event-image.service.js";
 
 const visibleEventFilter = { isArchived: { $ne: true } };
 
 export async function createEvent(eventData, adminId) {
   try {
+    let image = null;
+    if (!isValidImageUrl(eventData.imageUrl)) {
+      image = process.env.VITEST
+        ? {
+            imageUrl: getCategoryFallback(eventData.category),
+            imageAlt: `${eventData.name} - ${eventData.category}`,
+            imageSource: "local-category-fallback",
+          }
+        : await findEventImage(eventData);
+    } else {
+      image = {
+        imageUrl: eventData.imageUrl,
+        imageAlt: eventData.imageAlt || `${eventData.name} - ${eventData.category}`,
+        imageSource: eventData.imageSource || "manual",
+      };
+    }
     const event = await Event.create({
       ...eventData,
+      ...image,
       availableSeats: eventData.totalSeats,
       createdBy: adminId,
     });
@@ -14,6 +32,7 @@ export async function createEvent(eventData, adminId) {
     if (error?.code === 11000) {
       return { conflict: true };
     }
+    console.error("Event image or persistence setup failed", error);
     throw error;
   }
 }
@@ -95,6 +114,18 @@ export function getEventById(id) {
 }
 
 export async function updateEvent(id, update) {
+  const current = await Event.findOne({ _id: id, ...visibleEventFilter });
+  if (current && !isValidImageUrl(update.imageUrl) && !isValidImageUrl(current.imageUrl)) {
+    const merged = { ...current.toObject(), ...update };
+    const image = process.env.VITEST
+      ? {
+          imageUrl: getCategoryFallback(merged.category),
+          imageAlt: `${merged.name} - ${merged.category}`,
+          imageSource: "local-category-fallback",
+        }
+      : await findEventImage(merged);
+    update = { ...update, ...image };
+  }
   const event = await Event.findOneAndUpdate(
     { _id: id, ...visibleEventFilter },
     { $set: update },

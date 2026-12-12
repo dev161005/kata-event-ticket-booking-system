@@ -6,10 +6,24 @@ import bookingRoutes from "./routes/booking.routes.js";
 import eventRoutes from "./routes/event.routes.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { notFoundHandler } from "./middleware/not-found.js";
+import { securityHeaders } from "./middleware/security-headers.js";
 
 const app = express();
 
-app.use(cors({ origin: env.clientUrl }));
+app.disable("x-powered-by");
+app.use(securityHeaders);
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin) return callback(null, true);
+      const allowedOrigins = env.clientUrl
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean);
+      callback(null, allowedOrigins.includes(origin));
+    },
+  })
+);
 app.use(express.json());
 app.get("/api/health", (_req, res) => {
   res.json({

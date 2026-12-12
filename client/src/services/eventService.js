@@ -43,3 +43,8 @@ export async function addEventSeats(id, quantity) {
   const { data } = await api.post(`/events/${id}/add-seats`, { quantity });
   return normalizeEvent(data.event);
 }
+
+export async function searchEventImage({ name, category, description }) {
+  const { data } = await api.post("/events/image-search", { name, category, description });
+  return data.image;
+}

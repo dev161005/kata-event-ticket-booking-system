@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import Button from "../components/Button.jsx";
-import { createEvent, getEvent, updateEvent } from "../services/eventService.js";
+import EventImage from "../components/EventImage.jsx";
+import { createEvent, getEvent, searchEventImage, updateEvent } from "../services/eventService.js";
 import { getApiErrorMessage } from "../utils/apiError.js";
 
 function toLocalDateTime(value) {
@@ -17,8 +18,12 @@ const emptyForm = {
   venue: "",
   category: "Music",
   eventDate: "",
+  endDate: "",
   price: "",
   totalSeats: "",
+  imageUrl: "",
+  imageAlt: "",
+  imageSource: "",
 };
 
 export default function AdminEventFormPage() {
@@ -29,6 +34,8 @@ export default function AdminEventFormPage() {
   const [loading, setLoading] = useState(editing);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [imageSearching, setImageSearching] = useState(false);
+  const [imageMessage, setImageMessage] = useState("");
 
   useEffect(() => {
     if (!editing) {
@@ -47,8 +54,12 @@ export default function AdminEventFormPage() {
           venue: event.venue,
           category: event.category,
           eventDate: toLocalDateTime(event.eventDate),
+          endDate: event.endDate ? toLocalDateTime(event.endDate) : "",
           price: String(event.price / 100),
           totalSeats: String(event.totalSeats),
+          imageUrl: event.imageUrl || "",
+          imageAlt: event.imageAlt || "",
+          imageSource: event.imageSource || "",
         });
       })
       .catch((requestError) => {
@@ -65,6 +76,35 @@ export default function AdminEventFormPage() {
   const change = (key) => (event) =>
     setForm((current) => ({ ...current, [key]: event.target.value }));
 
+  const findImage = async () => {
+    if (!form.name.trim() || !form.category) {
+      setImageMessage("Enter an event name and category before searching.");
+      return;
+    }
+    setImageSearching(true);
+    setImageMessage("");
+    try {
+      const image = await searchEventImage({
+        name: form.name,
+        category: form.category,
+        description: form.description,
+      });
+      setForm((current) => ({
+        ...current,
+        imageUrl: image.imageUrl,
+        imageAlt: image.imageAlt,
+        imageSource: image.imageSource,
+      }));
+      setImageMessage(image.imageSource === "local-category-fallback"
+        ? "Category fallback selected."
+        : "Matching image selected.");
+    } catch (requestError) {
+      setImageMessage(getApiErrorMessage(requestError, "Unable to search for an image."));
+    } finally {
+      setImageSearching(false);
+    }
+  };
+
   const submit = async (event) => {
     event.preventDefault();
     setError("");
@@ -77,6 +117,8 @@ export default function AdminEventFormPage() {
     if (!editing && (!Number.isSafeInteger(seats) || seats < 1)) return setError("Enter a positive whole number of seats.");
 
     const eventDate = new Date(form.eventDate).toISOString();
+    const endDate = form.endDate ? new Date(form.endDate).toISOString() : undefined;
+    if (endDate && new Date(endDate) <= new Date(form.eventDate)) return setError("Choose an end date and time after the start.");
     const payload = editing
       ? {
           name: form.name.trim(),
@@ -84,7 +126,13 @@ export default function AdminEventFormPage() {
           venue: form.venue.trim(),
           category: form.category,
           eventDate,
+          ...(endDate ? { endDate } : {}),
           price: pricePaise,
+          ...(form.imageUrl.trim() ? {
+            imageUrl: form.imageUrl.trim(),
+            imageAlt: form.imageAlt.trim(),
+            imageSource: form.imageSource.trim(),
+          } : {}),
         }
       : {
           eventCode: form.eventCode.trim(),
@@ -93,8 +141,14 @@ export default function AdminEventFormPage() {
           venue: form.venue.trim(),
           category: form.category,
           eventDate,
+          ...(endDate ? { endDate } : {}),
           price: pricePaise,
           totalSeats: seats,
+          ...(form.imageUrl.trim() ? {
+            imageUrl: form.imageUrl.trim(),
+            imageAlt: form.imageAlt.trim(),
+            imageSource: form.imageSource.trim(),
+          } : {}),
         };
     setSubmitting(true);
     try {
@@ -113,10 +167,10 @@ export default function AdminEventFormPage() {
   }
 
   return (
-    <section className="mx-auto max-w-3xl px-5 py-10 sm:px-8">
-      <Link className="text-sm font-semibold text-brand-700 hover:text-brand-800" to="/admin">← Back to dashboard</Link>
-      <div className="mt-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <p className="text-sm font-bold uppercase tracking-[0.14em] text-brand-700">Event management</p>
+    <section className="admin-page-container admin-page-container--medium">
+      <Link className="text-sm font-semibold text-violet-700 hover:text-violet-800" to="/admin/events">← Back to event management</Link>
+      <div className="mt-5 rounded-3xl border border-violet-100 bg-white p-6 shadow-lg shadow-violet-950/5 sm:p-8">
+        <p className="text-sm font-bold uppercase tracking-[0.14em] text-violet-700">Event management</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">{editing ? "Edit event" : "Create event"}</h1>
         <p className="mt-2 text-sm text-slate-600">Event prices are submitted to the API as integer paise.</p>
         <form className="mt-7 grid gap-4 sm:grid-cols-2" noValidate onSubmit={submit}>
@@ -131,7 +185,7 @@ export default function AdminEventFormPage() {
           <div>
             <label className="mb-1.5 block text-sm font-semibold text-slate-700" htmlFor="event-category">Category</label>
             <select className="form-control" id="event-category" onChange={change("category")} value={form.category}>
-              {["Music", "Food", "Technology", "Arts", "Community"].map((category) => <option key={category}>{category}</option>)}
+              {["Music", "Conference", "Sports", "Theatre", "Arts", "Technology", "Festival", "Business", "Entertainment", "Food", "Community"].map((category) => <option key={category}>{category}</option>)}
             </select>
           </div>
           <div className="sm:col-span-2">
@@ -143,8 +197,12 @@ export default function AdminEventFormPage() {
             <input className="form-control" id="event-venue" onChange={change("venue")} value={form.venue} />
           </div>
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-slate-700" htmlFor="event-date">Date and time</label>
+            <label className="mb-1.5 block text-sm font-semibold text-slate-700" htmlFor="event-date">Start date and time</label>
             <input className="form-control" id="event-date" onChange={change("eventDate")} type="datetime-local" value={form.eventDate} />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-sm font-semibold text-slate-700" htmlFor="event-end-date">End date</label>
+            <input className="form-control" id="event-end-date" onChange={change("endDate")} type="datetime-local" value={form.endDate} />
           </div>
           <div>
             <label className="mb-1.5 block text-sm font-semibold text-slate-700" htmlFor="event-price">Ticket price (₹)</label>
@@ -154,6 +212,39 @@ export default function AdminEventFormPage() {
             <label className="mb-1.5 block text-sm font-semibold text-slate-700" htmlFor="event-seats">Total seats</label>
             <input className="form-control" disabled={editing} id="event-seats" min="1" onChange={change("totalSeats")} step="1" type="number" value={form.totalSeats} />
             {editing && <p className="mt-1 text-xs text-slate-500">Use Add seats from the dashboard to change capacity.</p>}
+          </div>
+          <div className="sm:col-span-2">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-sm font-bold text-slate-800">Event image</p>
+                <p className="mt-1 text-xs text-slate-500">Search by title, or replace with a manual HTTP/HTTPS URL.</p>
+              </div>
+              <Button disabled={imageSearching} onClick={findImage} type="button" variant="secondary">
+                {imageSearching ? "Searching…" : "Find matching image"}
+              </Button>
+            </div>
+            <div className="mt-3 grid gap-4 sm:grid-cols-[16rem_1fr]">
+              <EventImage
+                aspectClassName="aspect-[16/10]"
+                className="rounded-xl border border-slate-200"
+                event={{ name: form.name, category: form.category, imageUrl: form.imageUrl, imageAlt: form.imageAlt }}
+              />
+              <div className="grid gap-3">
+                <div>
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-700" htmlFor="event-image-url">Image URL</label>
+                  <input className="form-control" id="event-image-url" onChange={change("imageUrl")} placeholder="https://..." value={form.imageUrl} />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-700" htmlFor="event-image-alt">Image alt text</label>
+                  <input className="form-control" id="event-image-alt" onChange={change("imageAlt")} value={form.imageAlt} />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-700" htmlFor="event-image-source">Image source / attribution</label>
+                  <input className="form-control" id="event-image-source" onChange={change("imageSource")} value={form.imageSource} />
+                </div>
+              </div>
+            </div>
+            {imageMessage && <p aria-live="polite" className="mt-2 text-sm text-violet-700">{imageMessage}</p>}
           </div>
           {error && <p aria-live="polite" role="alert" className="sm:col-span-2 text-sm font-medium text-rose-700">{error}</p>}
           <div className="flex flex-wrap gap-3 sm:col-span-2">

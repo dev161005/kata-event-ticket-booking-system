@@ -56,16 +56,16 @@ export default function BookingDetailsPage() {
     return <p aria-live="polite" className="px-5 py-16 text-center text-slate-600">Loading booking…</p>;
   }
   if (error && !booking) {
-    return <section className="mx-auto max-w-3xl px-5 py-16"><p role="alert" className="rounded-xl bg-rose-50 p-4 text-rose-800">{error}</p></section>;
+    return <section className="page-container page-container--narrow py-12"><p role="alert" className="rounded-xl bg-rose-50 p-4 text-rose-800">{error}</p></section>;
   }
   if (!booking) {
-    return <section className="mx-auto max-w-3xl px-5 py-16"><h1 className="text-2xl font-bold text-slate-950">Booking not found</h1></section>;
+    return <section className="page-container page-container--narrow py-12"><h1 className="text-2xl font-bold text-slate-950">Booking not found</h1></section>;
   }
 
   return (
-    <section className="mx-auto max-w-3xl px-5 py-10 sm:px-8">
+    <section className="page-container page-container--narrow py-8 sm:py-10">
       <Link className="text-sm font-semibold text-brand-700 hover:text-brand-800" to="/my-bookings">← Back to my bookings</Link>
-      <div className="mt-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+      <div className="mt-5 rounded-3xl border border-violet-100 bg-white p-6 shadow-lg shadow-violet-950/5 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-sm font-bold uppercase tracking-[0.14em] text-brand-700">Booking reference</p>

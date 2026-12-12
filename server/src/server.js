@@ -1,8 +1,9 @@
 import app from "./app.js";
 import { connectToDatabase } from "./config/database.js";
-import { env } from "./config/env.js";
+import { env, validateEnvironment } from "./config/env.js";
 
 try {
+  validateEnvironment();
   await connectToDatabase();
   app.listen(env.port, () => {
     console.log(`EventBook API listening on port ${env.port}`);

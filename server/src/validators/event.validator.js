@@ -17,7 +17,11 @@ const updatableFields = [
   "venue",
   "category",
   "eventDate",
+  "endDate",
   "price",
+  "imageUrl",
+  "imageAlt",
+  "imageSource",
 ];
 const immutableFields = [
   "eventCode",
@@ -58,8 +62,25 @@ function parsePrice(value) {
       error: "price must be a non-negative integer amount in paise",
     };
   }
-
   return { value };
+}
+
+function parseImageUrl(value, field = "imageUrl") {
+  if (value === undefined) return { value: undefined };
+  if (typeof value !== "string" || value.trim() === "") {
+    return { error: `${field} must be a valid image URL` };
+  }
+  const url = value.trim();
+  if (url.startsWith("/images/")) return { value: url };
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return { value: url };
+    }
+  } catch {
+    // Invalid URL.
+  }
+  return { error: `${field} must be a valid HTTP or HTTPS image URL` };
 }
 
 export function isValidEventId(id) {
@@ -83,6 +104,17 @@ export function validateCreateEventInput(body) {
   if (eventDate.error) {
     return { error: eventDate.error };
   }
+  let endDate;
+  if (body.endDate !== undefined) {
+    if (typeof body.endDate !== "string" || body.endDate.trim() === "") {
+      return { error: "endDate must be a valid date" };
+    }
+    const parsedEndDate = new Date(body.endDate);
+    if (Number.isNaN(parsedEndDate.getTime()) || parsedEndDate <= eventDate.value) {
+      return { error: "endDate must be later than eventDate" };
+    }
+    endDate = parsedEndDate;
+  }
   const price = parsePrice(body.price);
   if (price.error) {
     return { error: price.error };
@@ -90,13 +122,25 @@ export function validateCreateEventInput(body) {
   if (!isPositiveInteger(body.totalSeats)) {
     return { error: "totalSeats must be a positive integer" };
   }
+  const imageUrl = parseImageUrl(body.imageUrl);
+  if (imageUrl.error) return { error: imageUrl.error };
+  if (body.imageAlt !== undefined && (typeof body.imageAlt !== "string" || body.imageAlt.trim().length > 300)) {
+    return { error: "imageAlt must be a string of at most 300 characters" };
+  }
+  if (body.imageSource !== undefined && (typeof body.imageSource !== "string" || body.imageSource.trim().length > 1000)) {
+    return { error: "imageSource must be a string of at most 1000 characters" };
+  }
 
   return {
     value: {
       ...event,
       eventDate: eventDate.value,
+      ...(endDate ? { endDate } : {}),
       price: price.value,
       totalSeats: body.totalSeats,
+      ...(imageUrl.value ? { imageUrl: imageUrl.value } : {}),
+      ...(typeof body.imageAlt === "string" ? { imageAlt: body.imageAlt.trim() } : {}),
+      ...(typeof body.imageSource === "string" ? { imageSource: body.imageSource.trim() } : {}),
     },
   };
 }
@@ -132,12 +176,39 @@ export function validateUpdateEventInput(body) {
         return { error: eventDate.error };
       }
       update.eventDate = eventDate.value;
+    } else if (field === "endDate") {
+      if (typeof body.endDate !== "string" || body.endDate.trim() === "") {
+        return { error: "endDate must be a valid date" };
+      }
+      const parsedEndDate = new Date(body.endDate);
+      const startDate = update.eventDate || undefined;
+      if (Number.isNaN(parsedEndDate.getTime())) {
+        return { error: "endDate must be a valid date" };
+      }
+      if (startDate && parsedEndDate <= startDate) {
+        return { error: "endDate must be later than eventDate" };
+      }
+      update.endDate = parsedEndDate;
     } else if (field === "price") {
       const price = parsePrice(body.price);
       if (price.error) {
         return { error: price.error };
       }
       update.price = price.value;
+    } else if (field === "imageUrl") {
+      const imageUrl = parseImageUrl(body.imageUrl);
+      if (imageUrl.error) return { error: imageUrl.error };
+      update.imageUrl = imageUrl.value;
+    } else if (field === "imageAlt") {
+      if (typeof body.imageAlt !== "string" || body.imageAlt.trim().length > 300) {
+        return { error: "imageAlt must be a string of at most 300 characters" };
+      }
+      update.imageAlt = body.imageAlt.trim();
+    } else if (field === "imageSource") {
+      if (typeof body.imageSource !== "string" || body.imageSource.trim().length > 1000) {
+        return { error: "imageSource must be a string of at most 1000 characters" };
+      }
+      update.imageSource = body.imageSource.trim();
     }
   }
 

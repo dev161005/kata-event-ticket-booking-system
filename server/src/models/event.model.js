@@ -39,6 +39,43 @@ const eventSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    endDate: {
+      type: Date,
+      validate: {
+        validator(value) {
+          return value === undefined || value === null || value > this.eventDate;
+        },
+        message: "endDate must be later than eventDate",
+      },
+      index: true,
+    },
+    imageUrl: {
+      type: String,
+      trim: true,
+      validate: {
+        validator(value) {
+          if (!value) return true;
+          if (value.startsWith("/images/")) return true;
+          try {
+            const url = new URL(value);
+            return url.protocol === "http:" || url.protocol === "https:";
+          } catch {
+            return false;
+          }
+        },
+        message: "imageUrl must be a valid HTTP, HTTPS, or local /images URL",
+      },
+    },
+    imageAlt: {
+      type: String,
+      trim: true,
+      maxlength: 300,
+    },
+    imageSource: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
+    },
     price: {
       type: Number,
       required: true,
@@ -82,6 +119,16 @@ const eventSchema = new mongoose.Schema(
     isArchived: {
       type: Boolean,
       default: false,
+      index: true,
+    },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    demoSeedKey: {
+      type: String,
+      trim: true,
       index: true,
     },
     archivedAt: {
