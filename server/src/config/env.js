@@ -92,6 +92,18 @@ export const env = {
       .map((value) => value.trim())
       .filter(Boolean);
   },
+  get supportEmails() {
+    return (process.env.SUPPORT_EMAILS || "")
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean);
+  },
+  get supportHours() {
+    return process.env.SUPPORT_HOURS?.trim() || "";
+  },
+  get businessLocation() {
+    return process.env.BUSINESS_LOCATION?.trim() || "";
+  },
 };
 
 function parsePositiveInteger(value, fallback) {

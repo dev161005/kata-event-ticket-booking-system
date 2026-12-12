@@ -43,8 +43,8 @@ export default function Header() {
           {navigationLink("Events", "/events", pathname.startsWith("/events"))}
           {!loading && user && navigationLink("My Bookings", "/my-bookings", pathname.startsWith("/my-bookings") || pathname.startsWith("/bookings"))}
           {!loading && user?.role === "admin" && navigationLink("Admin", "/admin", pathname.startsWith("/admin"))}
-          {navigationLink("About", "/#about")}
-          {navigationLink("Contact", "/#contact")}
+          {navigationLink("About", "/about", pathname === "/about")}
+          {navigationLink("Contact", "/contact", pathname === "/contact")}
           <div className="mt-2 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 lg:hidden">
             {!loading && user ? (
               <>

@@ -4,6 +4,51 @@ Base URL for local development: `http://localhost:5000/api`. The API returns JSO
 
 The API source is the Express route/controller/validator implementation. Payment endpoints are demonstrations and never process real money or store payment credentials.
 
+## Phase 16 public and support routes
+
+### `GET /contact/config`
+
+- **Authentication:** None.
+- **Success (`200`):** Returns configured support email, support hours, and business location. Empty strings indicate that a value is not configured.
+
+### `POST /contact`
+
+- **Authentication:** Optional. Authenticated users are associated by server-side user ID when a valid bearer token is supplied.
+- **Body:**
+
+```json
+{
+  "name": "Asha Example",
+  "email": "asha@example.com",
+  "subject": "Booking Issue",
+  "bookingReference": "507f1f77bcf86cd799439011",
+  "message": "My booking status needs support review."
+}
+```
+
+- **Success (`201`):** `{ "success": true, "message": "Your support request was received.", "referenceNumber": "EB-CNT-..." }`
+- **Validation:** `400` with a field-level `errors` object.
+- **Rate limit:** `429` for excessive submissions from the same IP.
+- **Email behavior:** Customer acknowledgement and configured support/admin notification emails are queued through the existing email log. Email failure does not reject or delete the persisted contact message.
+
+### `GET /contact/admin`
+
+- **Authentication:** Admin bearer token.
+- **Query:** `page`, `limit`, `search`, `status`, `subject`.
+- **Success (`200`):** `{ "success": true, "messages": [...], "pagination": {...} }`
+
+### `GET /contact/admin/:id`
+
+- **Authentication:** Admin bearer token.
+- **Success (`200`):** The complete contact message.
+
+### `PATCH /contact/admin/:id/status`
+
+- **Authentication:** Admin bearer token.
+- **Body:** `{ "status": "NEW" | "IN_PROGRESS" | "RESOLVED" }`
+- **Success (`200`):** `{ "success": true, "message": {...} }`
+- **Errors:** `400` invalid status or ID, `403` regular-user access, `404` unknown message.
+
 ## Health
 
 ### `GET /health`

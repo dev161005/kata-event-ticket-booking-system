@@ -1,4 +1,4 @@
-import { CalendarPlus, Gauge, Menu, TicketPlus, CalendarCog, X } from "lucide-react";
+import { CalendarPlus, Gauge, Menu, TicketPlus, CalendarCog, MessageSquareText, X } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 
 const links = [
@@ -6,6 +6,7 @@ const links = [
   { label: "Manage Events", to: "/admin/events", icon: CalendarCog },
   { label: "Add New Event", to: "/admin/events/new", icon: CalendarPlus },
   { label: "Seat Management", to: "/admin/seats", icon: TicketPlus },
+  { label: "Support Messages", to: "/admin/contact-messages", icon: MessageSquareText },
 ];
 
 export default function AdminSidebar({ open, onClose }) {

@@ -145,6 +145,11 @@ Create a production client build with `npm run build:client`.
 | `EMAIL_FROM` | `server/.env` | Sender name and address. |
 | `EMAIL_RETRY_LIMIT` | `server/.env` | Maximum delivery attempts; defaults to `3`. |
 | `ADMIN_NOTIFICATION_EMAILS` | `server/.env` | Optional comma-separated authorized administrator notification addresses. |
+| `SUPPORT_EMAILS` | `server/.env` | Optional comma-separated support notification addresses. |
+| `SUPPORT_HOURS` | `server/.env` | Optional public support-hours text displayed on the Contact page. |
+| `BUSINESS_LOCATION` | `server/.env` | Optional genuine business-location text; omit it if unavailable. |
+| `CONTACT_RATE_LIMIT_MAX` | `server/.env` | Maximum public contact submissions per IP in the contact window; defaults to `10`. |
+| `CONTACT_RATE_LIMIT_WINDOW_MS` | `server/.env` | Public contact rate-limit window; defaults to `900000`. |
 
 The committed `.env.example` files contain no account credentials. Change local values as appropriate, keep real `.env` files private, and never paste connection strings or JWT secrets into documentation or issue reports. `VITE_API_URL` is bundled into the frontend at build time and must point to the matching API deployment.
 

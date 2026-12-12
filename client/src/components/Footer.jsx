@@ -14,14 +14,14 @@ const quickLinks = [
   ["Home", "/"],
   ["Events", "/events"],
   ["My Bookings", "/my-bookings"],
-  ["About", "/#about"],
-  ["Contact", "/#contact"],
+  ["About", "/about"],
+  ["Contact", "/contact"],
 ];
 
 const supportLinks = [
   ["Browse events", "/events"],
   ["Manage bookings", "/my-bookings"],
-  ["Contact us", "/#contact"],
+  ["Contact us", "/contact"],
 ];
 
 const socialChannels = [

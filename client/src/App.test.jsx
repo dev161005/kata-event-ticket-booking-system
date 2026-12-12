@@ -304,8 +304,8 @@ describe("application shell", () => {
     const mainNavigation = within(screen.getByRole("navigation", { name: "Main navigation" }));
     expect(mainNavigation.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
     expect(mainNavigation.getByRole("link", { name: "Events" })).toHaveAttribute("href", "/events");
-    expect(mainNavigation.getByRole("link", { name: "About" })).toHaveAttribute("href", "/#about");
-    expect(mainNavigation.getByRole("link", { name: "Contact" })).toHaveAttribute("href", "/#contact");
+    expect(mainNavigation.getByRole("link", { name: "About" })).toHaveAttribute("href", "/about");
+    expect(mainNavigation.getByRole("link", { name: "Contact" })).toHaveAttribute("href", "/contact");
     expect(screen.getByRole("link", { name: "Search events" })).toHaveAttribute("href", "/events");
     expect(await screen.findByRole("heading", { name: event.name })).toBeInTheDocument();
   });

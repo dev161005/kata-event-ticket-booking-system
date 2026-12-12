@@ -39,6 +39,53 @@
       ]
     },
     {
+      "name": "Customer Support",
+      "item": [
+        {
+          "name": "Get public support configuration",
+          "request": {
+            "method": "GET",
+            "auth": { "type": "noauth" },
+            "url": "{{baseUrl}}/contact/config"
+          }
+        },
+        {
+          "name": "Submit contact request",
+          "request": {
+            "method": "POST",
+            "auth": { "type": "noauth" },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Example Customer\",\n  \"email\": \"customer@example.test\",\n  \"subject\": \"General Inquiry\",\n  \"bookingReference\": \"\",\n  \"message\": \"Please provide help with EventBook support.\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/contact"
+          }
+        },
+        {
+          "name": "List support messages (admin)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/contact/admin?page=1&limit=20"
+          }
+        },
+        {
+          "name": "Update support status (admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/contact/admin/:id/status"
+          }
+        }
+      ]
+    },
+    {
       "name": "Authentication",
       "item": [
         {
