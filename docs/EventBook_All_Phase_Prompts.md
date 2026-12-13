@@ -2,8 +2,7 @@
 
 > **Purpose:** One master Markdown reference for EventBook development.
 >
-> **Fidelity note:** The full verbatim wording of some original Phase
-> 11--19 and the UI refinements are consolidated from the recorded 
+> **Fidelity note:** The full verbatim wording of some original Phase 11--19 and the UI refinements are consolidated from the recorded. 
 > project decisions and detailed prompts.
 >
 > **Stack:** React + Vite + JavaScript, Tailwind/CSS, Node.js + Express,
