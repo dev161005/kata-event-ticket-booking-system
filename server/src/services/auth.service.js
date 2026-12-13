@@ -1,9 +1,13 @@
 import User from "../models/user.model.js";
-import { generateAuthToken } from "../utils/auth-token.js";
+import {
+  assertJwtConfiguration,
+  generateAuthToken,
+} from "../utils/auth-token.js";
 import { hashPassword, verifyPassword } from "../utils/password.js";
 import { normalizeDisplayName } from "../utils/name-normalization.js";
 
 export async function registerUser({ name, email, password }) {
+  assertJwtConfiguration();
   if (await User.exists({ email })) {
     return { duplicate: true };
   }
@@ -26,6 +30,7 @@ export async function registerUser({ name, email, password }) {
 }
 
 export async function loginUser({ email, password }) {
+  assertJwtConfiguration();
   const user = await User.findOne({ email }).select("+password");
 
   if (!user || !(await verifyPassword(password, user.password))) {

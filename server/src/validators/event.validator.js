@@ -19,7 +19,6 @@ const updatableFields = [
   "endDate",
   "price",
   "imageUrl",
-  "imagePublicId",
   "imageAlt",
   "imageSource",
 ];
@@ -74,31 +73,20 @@ function parseImageUrl(value, field = "imageUrl", allowEmpty = false) {
     return { error: `${field} must be a valid image URL` };
   }
   const url = value.trim();
-  if (url.startsWith("/images/")) return { value: url };
   try {
     const parsed = new URL(url);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+    if (
+      parsed.protocol === "https:"
+      && !parsed.username
+      && !parsed.password
+      && parsed.hostname
+    ) {
       return { value: url };
     }
   } catch {
-    // Invalid URL.
+    return { error: `${field} must be a valid HTTPS image URL` };
   }
-  return { error: `${field} must be a valid HTTP or HTTPS image URL` };
-}
-
-function parseImagePublicId(value, allowEmpty = false) {
-  if (value === undefined) return { value: undefined };
-  if (allowEmpty && typeof value === "string" && value.trim() === "") {
-    return { value: "" };
-  }
-  if (
-    typeof value !== "string"
-    || value.trim().length > 300
-    || !/^eventbook\/(?:events|users|other)\/[a-zA-Z0-9_-]+$/.test(value.trim())
-  ) {
-    return { error: "imagePublicId must be a valid managed Cloudinary image ID" };
-  }
-  return { value: value.trim() };
+  return { error: `${field} must be a valid HTTPS image URL` };
 }
 
 export function isValidEventId(id) {
@@ -148,8 +136,6 @@ export function validateCreateEventInput(body) {
   }
   const imageUrl = parseImageUrl(body.imageUrl, "imageUrl", true);
   if (imageUrl.error) return { error: imageUrl.error };
-  const imagePublicId = parseImagePublicId(body.imagePublicId, true);
-  if (imagePublicId.error) return { error: imagePublicId.error };
   if (body.imageAlt !== undefined && (typeof body.imageAlt !== "string" || body.imageAlt.trim().length > 300)) {
     return { error: "imageAlt must be a string of at most 300 characters" };
   }
@@ -165,7 +151,6 @@ export function validateCreateEventInput(body) {
       price: price.value,
       totalSeats: body.totalSeats,
       ...(imageUrl.value ? { imageUrl: imageUrl.value } : {}),
-      ...(imagePublicId.value !== undefined ? { imagePublicId: imagePublicId.value } : {}),
       ...(typeof body.imageAlt === "string" ? { imageAlt: body.imageAlt.trim() } : {}),
       ...(typeof body.imageSource === "string" ? { imageSource: body.imageSource.trim() } : {}),
     },
@@ -226,10 +211,6 @@ export function validateUpdateEventInput(body) {
       const imageUrl = parseImageUrl(body.imageUrl, "imageUrl", true);
       if (imageUrl.error) return { error: imageUrl.error };
       update.imageUrl = imageUrl.value;
-    } else if (field === "imagePublicId") {
-      const imagePublicId = parseImagePublicId(body.imagePublicId, true);
-      if (imagePublicId.error) return { error: imagePublicId.error };
-      update.imagePublicId = imagePublicId.value;
     } else if (field === "imageAlt") {
       if (typeof body.imageAlt !== "string" || body.imageAlt.trim().length > 300) {
         return { error: "imageAlt must be a string of at most 300 characters" };

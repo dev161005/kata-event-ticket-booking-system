@@ -195,6 +195,9 @@ export async function webhook(req, res) {
       rawBody: req.body,
       signature,
     });
+    if (result.configurationError) {
+      return respondError(res, 503, "Razorpay webhook verification is not configured");
+    }
     if (result.invalid) return respondError(res, 400, "Invalid Razorpay webhook signature");
     if (result.invalidPayload) return respondError(res, 400, "Invalid webhook payload");
     return res.status(200).json({ success: true, received: true });

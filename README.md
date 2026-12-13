@@ -136,9 +136,6 @@ Create a production client build with `npm run build:client`.
 | `AUTH_REGISTRATION_RATE_LIMIT_MAX` | `server/.env` | Maximum registration attempts per IP in the registration window; defaults to `5`. |
 | `AUTH_REGISTRATION_RATE_LIMIT_WINDOW_MS` | `server/.env` | Registration fixed-window duration in milliseconds; defaults to `3600000` (1 hour). |
 | `PAYMENT_RESERVATION_EXPIRY_MS` | `server/.env` | Pending demo-payment reservation lifetime in milliseconds; defaults to `900000` (15 minutes). |
-| `CLOUDINARY_CLOUD_NAME` | `server/.env` or Vercel backend project | Cloudinary cloud name. |
-| `CLOUDINARY_API_KEY` | `server/.env` or Vercel backend project | Cloudinary API key; server-side only. |
-| `CLOUDINARY_API_SECRET` | `server/.env` or Vercel backend project | Cloudinary API secret; never expose it to the client. |
 | `EMAIL_ENABLED` | `server/.env` | Enables SMTP notification delivery; defaults to `false`. |
 | `EMAIL_HOST` | `server/.env` | SMTP server hostname. |
 | `EMAIL_PORT` | `server/.env` | SMTP port; defaults to `587`. |
@@ -160,15 +157,14 @@ The committed `.env.example` files contain no account credentials. Change local 
 
 Deploy `client/` and `server/` as separate Vercel projects from the same
 repository. Configure each project's root directory to the corresponding
-folder. See [Vercel deployment](docs/VERCEL_DEPLOYMENT.md) for project
-settings, environment variables, webhook setup, and serverless worker
-limitations. The root `vercel.json` is not used by those subdirectory-rooted
-projects.
+folder. See the [current Vercel deployment guide](docs/CLOUDINARY_REMOVAL.md)
+for project settings, environment variables, webhook setup, and serverless
+worker limitations.
 
-EventBook event-image uploads are stored in Cloudinary; the backend stores
-each secure URL and public ID, and no persistent server filesystem is used for
-new uploads. See [Cloudinary image storage](docs/cloudinary-image-storage.md)
-for account setup and migration from R2. Reservation expiry, email queue
+Admins provide an HTTPS image URL when creating or editing an event; no image
+upload service or persistent server filesystem is used. Existing event image
+URLs remain stored and display with bundled fallback artwork if they fail.
+Reservation expiry, email queue
 processing, and booking reminders still require a separately scheduled or
 always-on worker; Vercel serverless functions do not guarantee continuous
 execution.
@@ -201,7 +197,12 @@ Each authenticated user can hold at most 10 active tickets for each individual e
 
 The event listing API accepts `section=upcoming` or `section=past`. The public event page shows upcoming events first by ascending date and past events below by descending date. Archived events remain excluded.
 
-Administrators can upload JPEG, PNG, WebP, or AVIF event images up to 4 MB. The backend validates the MIME type and file signature, uploads through Cloudinary's server-side SDK into the `eventbook/events/` folder, and stores the secure URL and public ID in the Event document. The 4 MB limit leaves room for multipart framing under Vercel's request-size limit. Replacements delete the old Cloudinary image only after the new URL and public ID have been persisted and only when no other event references it. Bundled `/images/homepage/*` files remain as intentional fallback artwork.
+Administrators can enter an HTTPS image URL when creating or editing an event.
+The API validates the URL scheme and syntax, stores it in the event's existing
+`imageUrl` field, and returns it in public event listings and details. Images
+are loaded directly by the browser; if an external URL is missing or fails,
+the UI shows bundled `/images/homepage/*` fallback artwork. Event records and
+existing image URLs are not migrated or deleted.
 
 Registration and safe user responses normalize names to title-style capitalization with consistent internal spacing. The authenticated header shows a profile icon and a red sign-out icon.
 

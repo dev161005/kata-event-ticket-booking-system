@@ -201,6 +201,29 @@ describe("Razorpay checkout", () => {
     expect(response.status).toBe(401);
   });
 
+  it("reports payment service unavailable when Razorpay credentials are missing", async () => {
+    const { token } = await createUser();
+    const event = await insertEvent();
+    const originalKeyId = process.env.RAZORPAY_KEY_ID;
+    const originalKeySecret = process.env.RAZORPAY_KEY_SECRET;
+    delete process.env.RAZORPAY_KEY_ID;
+    delete process.env.RAZORPAY_KEY_SECRET;
+    let response;
+    try {
+      response = await checkout(token, event.id, 2);
+    } finally {
+      if (originalKeyId === undefined) delete process.env.RAZORPAY_KEY_ID;
+      else process.env.RAZORPAY_KEY_ID = originalKeyId;
+      if (originalKeySecret === undefined) delete process.env.RAZORPAY_KEY_SECRET;
+      else process.env.RAZORPAY_KEY_SECRET = originalKeySecret;
+    }
+
+    expect(response.status).toBe(503);
+    expect(response.body.message).toBe("Razorpay test mode is not configured");
+    expect(await Payment.countDocuments()).toBe(0);
+    expect(await Event.findById(event.id).then((item) => item.availableSeats)).toBe(10);
+  });
+
   it("rejects totals below the Razorpay 100-paise minimum", async () => {
     const { token } = await createUser();
     const event = await insertEvent({ price: 25 });
@@ -456,6 +479,29 @@ describe("Razorpay webhooks", () => {
       .set("x-razorpay-signature", "invalid")
       .send(JSON.stringify({ event: "payment.captured" }));
     expect(response.status).toBe(400);
+  });
+
+  it("returns a controlled error when webhook verification is not configured", async () => {
+    const originalWebhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+    delete process.env.RAZORPAY_WEBHOOK_SECRET;
+    let response;
+    try {
+      response = await request(app)
+        .post("/api/payments/webhook")
+        .set("Content-Type", "application/json")
+        .send(JSON.stringify({ event: "payment.captured" }));
+    } finally {
+      if (originalWebhookSecret === undefined) {
+        delete process.env.RAZORPAY_WEBHOOK_SECRET;
+      } else {
+        process.env.RAZORPAY_WEBHOOK_SECRET = originalWebhookSecret;
+      }
+    }
+
+    expect(response.status).toBe(503);
+    expect(response.body.message).toBe(
+      "Razorpay webhook verification is not configured"
+    );
   });
 
   it("processes payment.failed once and restores seats once", async () => {

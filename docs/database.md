@@ -24,9 +24,8 @@ The application uses Mongoose models backed by MongoDB. Schema timestamps create
 | `category` | String | Required | Trimmed; `category_1` index. |
 | `eventDate` | Date | Required | `eventDate_1` index; request create/update validation requires a future date. |
 | `price` | Number | Required | Non-negative safe integer in **paise**; `price_1` index. |
-| `imageUrl` | String | Optional | HTTP(S) URL or local `/images/*` fallback. New uploaded event images use Cloudinary `secure_url`; existing external and R2 URLs remain valid. |
-| `imagePublicId` | String | Optional | Cloudinary public ID for managed uploads. Legacy external/R2 images have no ID. |
-| `imageAlt`, `imageSource` | String | Optional | Accessible image description and attribution/provider metadata. |
+| `imageUrl` | String | Optional | New admin input must be an HTTPS URL. Existing HTTP(S) and local fallback URLs remain compatible and are not rewritten. |
+| `imageAlt`, `imageSource` | String | Optional | Accessible image description and source attribution. |
 | `totalSeats` | Number | Required | Positive safe integer. |
 | `availableSeats` | Number | Required | Non-negative safe integer and no greater than `totalSeats`; initialized to capacity on create. |
 | `createdBy` | ObjectId ref `User` | Optional in schema | Set to authenticated admin when created through API. No explicit index. |

@@ -9,8 +9,14 @@ import EmailLog from "./models/email-log.model.js";
 
 try {
   validateEnvironment();
-  await connectToDatabase();
-  await EmailLog.init();
+  try {
+    await connectToDatabase();
+    await EmailLog.init();
+  } catch (error) {
+    console.error(
+      `Database initialization failed; database-dependent requests may return 503: ${error.message}`
+    );
+  }
   let expiryTimer;
   let emailQueueTimer;
   let reminderTimer;

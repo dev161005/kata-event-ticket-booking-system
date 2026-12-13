@@ -50,21 +50,19 @@ The API source is the Express route/controller/validator implementation. Payment
 - `section=past` returns completed events sorted descending by event date.
 - Existing search, venue, category, date, price, and pagination parameters remain supported.
 
-### `POST /events/upload-image`
+### Event image URLs
 
-- **Authentication:** Admin only.
-- **Body:** `multipart/form-data` with a single `image` field.
-- **Accepted MIME types:** `image/jpeg`, `image/png`, `image/webp`, `image/avif`; the backend also checks the file signature.
-- **Maximum size:** 4 MB. This leaves room for multipart framing under Vercel's request-size limit.
-- **Storage:** Image buffer uploaded to Cloudinary with a unique `eventbook/events/` public ID.
-- **Success (`201`):** `{ "success": true, "imageUrl": "<Cloudinary secure_url>", "imagePublicId": "eventbook/events/<generated-id>", "imageAlt": "Uploaded event image", "imageSource": "cloudinary" }`
-- **Errors:** `400` for unsupported, invalid, or oversized files; `502` for Cloudinary failures; `503` when Cloudinary is not configured.
-
-### `DELETE /events/upload-image`
-
-- **Authentication:** Admin only.
-- **Body:** `{ "imagePublicId": "eventbook/events/<generated-id>" }`.
-- **Behavior:** Deletes only managed Cloudinary image IDs that are not associated with an event. Returns `409` if an event still references the image.
+- **Authentication:** Creating or updating events requires an admin bearer token.
+- **Create/update fields:** Optional `imageUrl` must be a syntactically valid
+  HTTPS URL without embedded credentials. Existing image URLs are preserved
+  unless an update explicitly supplies a changed `imageUrl`.
+- **Display:** Event listing and detail responses return `imageUrl`,
+  `imageAlt`, and `imageSource`. The browser loads the external URL directly
+  and shows bundled category artwork if it is missing or fails to load.
+- **Fallback:** Omit `imageUrl` on create or submit an empty string on update
+  to use the bundled category fallback.
+- There is no multipart upload or image-delete API; the backend never stores
+  image files.
 
 ## Phase 16 public and support routes
 

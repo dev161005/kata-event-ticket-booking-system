@@ -1,33 +1,22 @@
 import crypto from "node:crypto";
 import Event from "../models/event.model.js";
-import { findEventImage, getCategoryFallback, isValidImageUrl } from "./event-image.service.js";
-import { getCloudinaryImageStorage } from "./cloudinary-image-storage.service.js";
+import { getCategoryFallback, isValidImageUrl } from "./event-image.service.js";
 
 const visibleEventFilter = { isArchived: { $ne: true } };
 
 export async function createEvent(eventData, adminId) {
   const createOnce = async (eventCode) => {
-    let image = null;
-    if (!isValidImageUrl(eventData.imageUrl)) {
-      image = process.env.VITEST
-        ? {
-            imageUrl: getCategoryFallback(eventData.category),
-            imagePublicId: "",
-            imageAlt: `${eventData.name} - ${eventData.category}`,
-            imageSource: "local-category-fallback",
-          }
-        : {
-            ...(await findEventImage(eventData)),
-            imagePublicId: "",
-          };
-    } else {
-      image = {
-        imageUrl: eventData.imageUrl,
-        imagePublicId: eventData.imagePublicId || "",
-        imageAlt: eventData.imageAlt || `${eventData.name} - ${eventData.category}`,
-        imageSource: eventData.imageSource || "manual",
-      };
-    }
+    const image = isValidImageUrl(eventData.imageUrl)
+      ? {
+          imageUrl: eventData.imageUrl,
+          imageAlt: eventData.imageAlt || `${eventData.name} - ${eventData.category}`,
+          imageSource: eventData.imageSource || "manual",
+        }
+      : {
+          imageUrl: getCategoryFallback(eventData.category),
+          imageAlt: `${eventData.name} - ${eventData.category}`,
+          imageSource: "local-category-fallback",
+        };
     const event = await Event.create({
       ...eventData,
       eventCode,
@@ -158,69 +147,28 @@ export function getEventById(id) {
 
 export async function updateEvent(id, update) {
   const current = await Event.findOne({ _id: id, ...visibleEventFilter });
-  if (
-    current?.imagePublicId
-    && update.imageUrl === current.imageUrl
-    && !update.imagePublicId
-  ) {
-    update = {
-      ...update,
-      imagePublicId: current.imagePublicId,
-      imageSource: current.imageSource,
-    };
-  }
-  if (
-    current
-    && update.imageUrl !== undefined
-    && update.imageUrl !== current.imageUrl
-    && update.imagePublicId === undefined
-  ) {
-    update = {
-      ...update,
-      imagePublicId: "",
-      imageSource: update.imageSource || "manual",
-    };
-  }
   if (update.imageUrl === "") {
     const merged = { ...current?.toObject(), ...update };
     update = {
       ...update,
       imageUrl: getCategoryFallback(merged.category),
-      imagePublicId: "",
       imageAlt: `${merged.name} - ${merged.category}`,
       imageSource: "local-category-fallback",
     };
-  } else if (current && !isValidImageUrl(update.imageUrl) && !isValidImageUrl(current.imageUrl)) {
+  } else if (current && update.imageUrl !== undefined) {
     const merged = { ...current.toObject(), ...update };
-    const image = process.env.VITEST
-      ? {
-          imageUrl: getCategoryFallback(merged.category),
-          imagePublicId: "",
-          imageAlt: `${merged.name} - ${merged.category}`,
-          imageSource: "local-category-fallback",
-        }
-      : {
-          ...(await findEventImage(merged)),
-          imagePublicId: "",
-        };
-    update = { ...update, ...image };
+    update = {
+      ...update,
+      imageAlt: update.imageAlt || `${merged.name} - ${merged.category}`,
+      imageSource: update.imageSource || "manual",
+    };
   }
   const persist = () => Event.findOneAndUpdate(
     { _id: id, ...visibleEventFilter },
     { $set: update },
     { returnDocument: "after", runValidators: true }
   );
-  const event = current?.imagePublicId && update.imagePublicId !== current.imagePublicId
-    ? await getCloudinaryImageStorage().replaceImage({
-        previousPublicId: current.imagePublicId,
-        nextPublicId: update.imagePublicId,
-        persist,
-        canDeletePrevious: async (publicId) => !await Event.exists({
-          _id: { $ne: current._id },
-          imagePublicId: publicId,
-        }),
-      })
-    : await persist();
+  const event = await persist();
   if (event) {
     return { event };
   }

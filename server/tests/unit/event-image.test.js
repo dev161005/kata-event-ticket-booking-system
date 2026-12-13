@@ -11,10 +11,11 @@ describe("event image service", () => {
     vi.unstubAllGlobals();
   });
 
-  it("accepts only HTTP and HTTPS image URLs", () => {
+  it("accepts safe HTTPS image URLs only", () => {
     expect(isValidImageUrl("https://upload.wikimedia.org/example.jpg")).toBe(true);
-    expect(isValidImageUrl("http://example.test/image.webp")).toBe(true);
+    expect(isValidImageUrl("http://example.test/image.webp")).toBe(false);
     expect(isValidImageUrl("javascript:alert(1)")).toBe(false);
+    expect(isValidImageUrl("https://user:pass@example.test/image.jpg")).toBe(false);
     expect(isValidImageUrl("/local/image.jpg")).toBe(false);
   });
 

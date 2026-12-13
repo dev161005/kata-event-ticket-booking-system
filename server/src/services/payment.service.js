@@ -628,7 +628,7 @@ export async function expirePendingReservations() {
 }
 
 export async function handleRazorpayWebhook({ rawBody, signature }) {
-  if (!env.razorpayWebhookSecret) return { invalid: true };
+  if (!env.razorpayWebhookSecret) return { configurationError: true };
   const expected = crypto
     .createHmac("sha256", env.razorpayWebhookSecret)
     .update(rawBody)

@@ -4,13 +4,23 @@ import Button from "../components/Button.jsx";
 import EventImage from "../components/EventImage.jsx";
 import {
   createEvent,
-  deleteUploadedEventImage,
   getEvent,
   searchEventImage,
   updateEvent,
-  uploadEventImage,
 } from "../services/eventService.js";
 import { getApiErrorMessage } from "../utils/apiError.js";
+
+function isValidHttpsImageUrl(value) {
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "https:"
+      && Boolean(url.hostname)
+      && !url.username
+      && !url.password;
+  } catch {
+    return false;
+  }
+}
 
 function toLocalDateTime(value) {
   const date = new Date(value);
@@ -39,7 +49,6 @@ const emptyForm = {
   price: "",
   totalSeats: "",
   imageUrl: "",
-  imagePublicId: "",
   imageAlt: "",
   imageSource: "",
 };
@@ -54,11 +63,10 @@ export default function AdminEventFormPage() {
   const [loading, setLoading] = useState(editing);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [initialImageUrl, setInitialImageUrl] = useState("");
+  const [imageUrlError, setImageUrlError] = useState("");
   const [imageSearching, setImageSearching] = useState(false);
   const [imageMessage, setImageMessage] = useState("");
-  const [imageUploading, setImageUploading] = useState(false);
-  const [selectedImage, setSelectedImage] = useState(null);
-  const [selectedPreview, setSelectedPreview] = useState("");
 
   useEffect(() => {
     if (!editing) {
@@ -70,6 +78,9 @@ export default function AdminEventFormPage() {
     setError("");
     getEvent(id, { signal: controller.signal })
       .then((event) => {
+        const imageUrl = event.imageUrl || "";
+        setInitialImageUrl(imageUrl);
+        setImageUrlError("");
         setForm({
           eventCode: event.eventCode || "",
           name: event.name,
@@ -80,8 +91,7 @@ export default function AdminEventFormPage() {
           endDate: event.endDate ? toLocalDateTime(event.endDate) : "",
           price: String(event.price / 100),
           totalSeats: String(event.totalSeats),
-          imageUrl: event.imageUrl || "",
-          imagePublicId: event.imagePublicId || "",
+          imageUrl,
           imageAlt: event.imageAlt || "",
           imageSource: event.imageSource || "",
         });
@@ -99,80 +109,21 @@ export default function AdminEventFormPage() {
 
   const change = (key) => (event) => {
     const value = event.target.value;
+    if (key === "imageUrl") {
+      const changed = value.trim() !== initialImageUrl.trim();
+      setImageUrlError(
+        changed && value.trim() && !isValidHttpsImageUrl(value)
+          ? "Enter a valid HTTPS image URL."
+          : ""
+      );
+    }
     setForm((current) => ({
       ...current,
       [key]: value,
-      ...(key === "imageUrl" && value.trim() !== current.imageUrl.trim()
-        ? { imagePublicId: "", imageSource: "manual" }
+      ...(key === "imageUrl" && value.trim() !== initialImageUrl.trim()
+        ? { imageSource: value.trim() ? "manual" : "" }
         : {}),
     }));
-  };
-
-  const uploadSelectedImage = async (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type)) {
-      setImageMessage("Select a JPG, PNG, WebP, or AVIF image.");
-      return;
-    }
-    if (file.size > 4 * 1024 * 1024) {
-      setImageMessage("Event image must be 4 MB or smaller.");
-      return;
-    }
-    setSelectedImage(file);
-    setSelectedPreview((current) => {
-      if (current) URL.revokeObjectURL(current);
-      return URL.createObjectURL(file);
-    });
-    setImageUploading(true);
-    setImageMessage("");
-    try {
-      const uploaded = await uploadEventImage(file);
-      setForm((current) => ({
-        ...current,
-        imageUrl: uploaded.imageUrl,
-        imagePublicId: uploaded.imagePublicId,
-        imageAlt: uploaded.imageAlt,
-        imageSource: uploaded.imageSource,
-      }));
-      setImageMessage("Image uploaded successfully.");
-    } catch (requestError) {
-      setSelectedImage(null);
-      setSelectedPreview((current) => {
-        if (current) URL.revokeObjectURL(current);
-        return "";
-      });
-      setImageMessage(getApiErrorMessage(requestError, "Unable to upload event image."));
-    } finally {
-      setImageUploading(false);
-    }
-  };
-
-  const removeSelectedImage = async () => {
-    if (selectedImage && form.imageSource === "cloudinary" && form.imagePublicId) {
-      try {
-        await deleteUploadedEventImage(form.imagePublicId);
-      } catch (requestError) {
-        setImageMessage(getApiErrorMessage(
-          requestError,
-          "Unable to remove the uploaded image."
-        ));
-        return;
-      }
-    }
-    setSelectedImage(null);
-    setSelectedPreview((current) => {
-      if (current) URL.revokeObjectURL(current);
-      return "";
-    });
-    setForm((current) => ({
-      ...current,
-      imageUrl: "",
-      imagePublicId: "",
-      imageAlt: "",
-      imageSource: "",
-    }));
-    setImageMessage("Selected image removed.");
   };
 
   const findImage = async () => {
@@ -188,10 +139,11 @@ export default function AdminEventFormPage() {
         category: form.category,
         description: form.description,
       });
+      const hasExternalImage = isValidHttpsImageUrl(image.imageUrl || "");
+      setImageUrlError("");
       setForm((current) => ({
         ...current,
-        imageUrl: image.imageUrl,
-        imagePublicId: "",
+        imageUrl: hasExternalImage ? image.imageUrl : "",
         imageAlt: image.imageAlt,
         imageSource: image.imageSource,
       }));
@@ -207,8 +159,18 @@ export default function AdminEventFormPage() {
 
   const submit = async (event) => {
     event.preventDefault();
-    if (submitting || imageUploading) return;
+    if (submitting) return;
     setError("");
+    const imageUrlChanged = !editing || form.imageUrl.trim() !== initialImageUrl.trim();
+    if (
+      form.imageUrl.trim()
+      && imageUrlChanged
+      && !isValidHttpsImageUrl(form.imageUrl)
+    ) {
+      setImageUrlError("Enter a valid HTTPS image URL.");
+      return;
+    }
+    setImageUrlError("");
     const pricePaise = Math.round(Number(form.price) * 100);
     const seats = Number(form.totalSeats);
     if (!form.name.trim() || !form.description.trim() || !form.venue.trim()) return setError("Complete all event details.");
@@ -228,8 +190,7 @@ export default function AdminEventFormPage() {
           eventDate,
           ...(endDate ? { endDate } : {}),
           price: pricePaise,
-          imageUrl: form.imageUrl.trim(),
-          imagePublicId: form.imagePublicId.trim(),
+          ...(imageUrlChanged ? { imageUrl: form.imageUrl.trim() } : {}),
           imageAlt: form.imageAlt.trim(),
           imageSource: form.imageSource.trim(),
         }
@@ -245,7 +206,6 @@ export default function AdminEventFormPage() {
           totalSeats: seats,
           ...(form.imageUrl.trim() ? {
             imageUrl: form.imageUrl.trim(),
-            imagePublicId: form.imagePublicId.trim(),
             imageAlt: form.imageAlt.trim(),
             imageSource: form.imageSource.trim(),
           } : {}),
@@ -323,34 +283,11 @@ export default function AdminEventFormPage() {
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="text-sm font-bold text-slate-800">Event image</p>
-                <p className="mt-1 text-xs text-slate-500">Search by title, or replace with a manual HTTP/HTTPS URL.</p>
+                <p className="mt-1 text-xs text-slate-500">Enter an HTTPS image URL or search for a suggested image.</p>
               </div>
-              <Button disabled={imageSearching || imageUploading || submitting} onClick={findImage} type="button" variant="secondary">
+              <Button disabled={imageSearching || submitting} onClick={findImage} type="button" variant="secondary">
                 {imageSearching ? "Searching…" : "Find matching image"}
               </Button>
-            </div>
-            <div className="mt-3 rounded-xl border border-dashed border-violet-300 bg-violet-50/40 p-4">
-              <label className="mb-1.5 block text-sm font-semibold text-slate-700" htmlFor="event-image-upload">Event Image</label>
-              <input
-                accept="image/jpeg,image/png,image/webp,image/avif"
-                className="block w-full text-sm text-slate-600 file:mr-3 file:min-h-10 file:rounded-lg file:border-0 file:bg-violet-700 file:px-4 file:font-semibold file:text-white hover:file:bg-violet-800"
-                disabled={imageUploading || submitting}
-                id="event-image-upload"
-                onChange={uploadSelectedImage}
-                type="file"
-              />
-              {imageUploading && <p aria-live="polite" className="mt-2 text-sm text-violet-700">Uploading image…</p>}
-              {(selectedImage || form.imageUrl) && (
-                <div className="mt-3 flex flex-wrap items-center gap-3">
-                  {selectedPreview && (
-                    <img alt="Selected event preview" className="h-24 w-36 rounded-lg object-cover" src={selectedPreview} />
-                  )}
-                  {selectedImage && <span className="text-xs text-slate-600">{selectedImage.name}</span>}
-                  <Button disabled={imageUploading || submitting} onClick={removeSelectedImage} type="button" variant="secondary">
-                    Remove selected image
-                  </Button>
-                </div>
-              )}
             </div>
             <div className="mt-3 grid gap-4 sm:grid-cols-[16rem_1fr]">
               <EventImage
@@ -361,7 +298,21 @@ export default function AdminEventFormPage() {
               <div className="grid gap-3">
                 <div>
                   <label className="mb-1.5 block text-sm font-semibold text-slate-700" htmlFor="event-image-url">Image URL</label>
-                  <input className="form-control" id="event-image-url" onChange={change("imageUrl")} placeholder="https://..." value={form.imageUrl} />
+                  <input
+                    aria-describedby={imageUrlError ? "event-image-url-error" : undefined}
+                    aria-invalid={Boolean(imageUrlError)}
+                    className="form-control"
+                    id="event-image-url"
+                    onChange={change("imageUrl")}
+                    placeholder="https://example.com/event-image.jpg"
+                    type="url"
+                    value={form.imageUrl}
+                  />
+                  {imageUrlError && (
+                    <p aria-live="polite" className="mt-1 text-sm text-rose-700" id="event-image-url-error" role="alert">
+                      {imageUrlError}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="mb-1.5 block text-sm font-semibold text-slate-700" htmlFor="event-image-alt">Image alt text</label>
@@ -377,7 +328,7 @@ export default function AdminEventFormPage() {
           </div>
           {error && <p aria-live="polite" role="alert" className="sm:col-span-2 text-sm font-medium text-rose-700">{error}</p>}
           <div className="flex flex-wrap gap-3 sm:col-span-2">
-            <Button disabled={submitting || imageUploading} type="submit">{submitting ? "Saving…" : "Save event"}</Button>
+            <Button disabled={submitting} type="submit">{submitting ? "Saving…" : "Save event"}</Button>
             <Link className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50" to="/admin">Cancel</Link>
           </div>
         </form>

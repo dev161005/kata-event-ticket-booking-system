@@ -18,11 +18,12 @@ export function getCategoryFallback(category) {
 
 export function isValidImageUrl(value) {
   if (typeof value !== "string" || value.trim() === "") return false;
-  const trimmed = value.trim();
-  if (trimmed.startsWith("/images/")) return true;
   try {
-    const url = new URL(trimmed);
-    return url.protocol === "http:" || url.protocol === "https:";
+    const url = new URL(value.trim());
+    return url.protocol === "https:"
+      && Boolean(url.hostname)
+      && !url.username
+      && !url.password;
   } catch {
     return false;
   }

@@ -3,6 +3,7 @@ import request from "supertest";
 import app from "../../src/app.js";
 import express from "express";
 import { validateEnvironment } from "../../src/config/env.js";
+import mongoose from "mongoose";
 
 describe("GET /api/health", () => {
   it("returns the API health status", async () => {
@@ -13,6 +14,31 @@ describe("GET /api/health", () => {
       success: true,
       message: "EventBook API is running",
     });
+  });
+
+  it("keeps health and public contact configuration available without MongoDB", async () => {
+    const originalUri = process.env.MONGODB_URI;
+    process.env.MONGODB_URI = "";
+    try {
+      await mongoose.disconnect();
+      const [health, events, contactConfig] = await Promise.all([
+        request(app).get("/api/health"),
+        request(app).get("/api/events"),
+        request(app).get("/api/contact/config"),
+      ]);
+
+      expect(health.status).toBe(200);
+      expect(events.status).toBe(503);
+      expect(events.body).toEqual({
+        success: false,
+        message: "Database is temporarily unavailable",
+      });
+      expect(contactConfig.status).toBe(200);
+    } finally {
+      if (originalUri === undefined) delete process.env.MONGODB_URI;
+      else process.env.MONGODB_URI = originalUri;
+      await mongoose.disconnect();
+    }
   });
 
   it("returns a centralized 404 response for unknown routes", async () => {
@@ -108,7 +134,7 @@ describe("GET /api/health", () => {
     );
   });
 
-  it("validates required startup environment variables", () => {
+  it("validates listener settings without requiring MongoDB or JWT at startup", () => {
     const original = {
       mongoUri: process.env.MONGODB_URI,
       jwtSecret: process.env.JWT_SECRET,
@@ -118,16 +144,8 @@ describe("GET /api/health", () => {
 
     try {
       delete process.env.MONGODB_URI;
-      expect(() => validateEnvironment()).toThrow("MONGODB_URI is required");
-
-      process.env.MONGODB_URI = "mongodb://127.0.0.1:27017/eventbook";
       delete process.env.JWT_SECRET;
-      expect(() => validateEnvironment()).toThrow("JWT_SECRET is required");
-
-      process.env.JWT_SECRET = "too-short";
-      expect(() => validateEnvironment()).toThrow(
-        "JWT_SECRET must be at least 32 bytes"
-      );
+      expect(() => validateEnvironment()).not.toThrow();
 
       process.env.JWT_SECRET = "phase11-test-secret-0123456789-0123456789";
       process.env.PORT = "70000";
@@ -149,6 +167,39 @@ describe("GET /api/health", () => {
       })) {
         if (value === undefined) delete process.env[key];
         else process.env[key] = value;
+      }
+    }
+  });
+
+  it("does not require Razorpay credentials for application startup", () => {
+    const names = [
+      "MONGODB_URI",
+      "JWT_SECRET",
+      "PORT",
+      "CLIENT_URL",
+      "PAYMENT_PROVIDER",
+      "PAYMENT_MODE",
+      "RAZORPAY_KEY_ID",
+      "RAZORPAY_KEY_SECRET",
+      "RAZORPAY_WEBHOOK_SECRET",
+    ];
+    const original = Object.fromEntries(
+      names.map((name) => [name, process.env[name]])
+    );
+    Object.assign(process.env, {
+      MONGODB_URI: "mongodb://127.0.0.1:27017/eventbook",
+      JWT_SECRET: "production-startup-test-secret-0123456789",
+      PORT: "5000",
+      CLIENT_URL: "http://localhost:5173",
+    });
+    for (const name of names.slice(4)) delete process.env[name];
+
+    try {
+      expect(() => validateEnvironment()).not.toThrow();
+    } finally {
+      for (const [name, value] of Object.entries(original)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
       }
     }
   });

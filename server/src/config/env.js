@@ -10,7 +10,9 @@ export const env = {
   get nodeEnv() {
     return process.env.NODE_ENV || "development";
   },
-  mongoUri: process.env.MONGODB_URI,
+  get mongoUri() {
+    return process.env.MONGODB_URI;
+  },
   get jwtSecret() {
     return process.env.JWT_SECRET;
   },
@@ -113,16 +115,6 @@ function parsePositiveInteger(value, fallback) {
 }
 
 export function validateEnvironment() {
-  if (!process.env.MONGODB_URI?.trim()) {
-    throw new Error("MONGODB_URI is required");
-  }
-  if (!process.env.JWT_SECRET?.trim()) {
-    throw new Error("JWT_SECRET is required");
-  }
-  if (Buffer.byteLength(process.env.JWT_SECRET, "utf8") < 32) {
-    throw new Error("JWT_SECRET must be at least 32 bytes");
-  }
-
   const port = Number(env.port);
   if (!Number.isSafeInteger(port) || port < 1 || port > 65535) {
     throw new Error("PORT must be an integer between 1 and 65535");
@@ -146,22 +138,4 @@ export function validateEnvironment() {
     }
   }
 
-  if (env.paymentProvider !== "razorpay") {
-    throw new Error("PAYMENT_PROVIDER must be razorpay");
-  }
-  if (env.paymentMode !== "test") {
-    throw new Error("PAYMENT_MODE must be test");
-  }
-  if (!env.razorpayKeyId?.trim()) {
-    throw new Error("RAZORPAY_KEY_ID is required for Razorpay test mode");
-  }
-  if (!env.razorpayKeySecret?.trim()) {
-    throw new Error("RAZORPAY_KEY_SECRET is required for Razorpay test mode");
-  }
-  if (!env.razorpayWebhookSecret?.trim()) {
-    throw new Error("RAZORPAY_WEBHOOK_SECRET is required for webhook verification");
-  }
-  if (!env.razorpayKeyId.startsWith("rzp_test_")) {
-    throw new Error("Live Razorpay credentials are not allowed; use rzp_test_ Key ID");
-  }
 }

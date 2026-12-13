@@ -15,7 +15,10 @@ export async function connectToDatabase(uri = env.mongoUri, options = {}) {
     return connectionPromise;
   }
 
-  connectionPromise = mongoose.connect(uri, options)
+  connectionPromise = mongoose.connect(uri, {
+    serverSelectionTimeoutMS: 5000,
+    ...options,
+  })
     .then(() => {
       console.info("MongoDB connected successfully");
       return mongoose.connection;

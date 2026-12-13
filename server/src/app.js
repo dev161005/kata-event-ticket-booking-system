@@ -11,6 +11,7 @@ import { webhook } from "./controllers/payment.controller.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { notFoundHandler } from "./middleware/not-found.js";
 import { securityHeaders } from "./middleware/security-headers.js";
+import { requireDatabase } from "./middleware/require-database.js";
 
 const app = express();
 
@@ -33,6 +34,7 @@ app.use(
 );
 app.post(
   "/api/payments/webhook",
+  requireDatabase,
   express.raw({ type: "application/json", limit: "1mb" }),
   webhook
 );
@@ -44,12 +46,12 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
-app.use("/api/auth", authRoutes);
-app.use("/api/events", eventRoutes);
-app.use("/api/bookings", bookingRoutes);
-app.use("/api/payments", paymentRoutes);
+app.use("/api/auth", requireDatabase, authRoutes);
+app.use("/api/events", requireDatabase, eventRoutes);
+app.use("/api/bookings", requireDatabase, bookingRoutes);
+app.use("/api/payments", requireDatabase, paymentRoutes);
 app.use("/api/contact", contactRoutes);
-app.use("/api/admin", adminRoutes);
+app.use("/api/admin", requireDatabase, adminRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 

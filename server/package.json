@@ -9,18 +9,15 @@
     "test": "vitest run",
     "seed:events": "node src/scripts/seed-events.js",
     "seed:demo-admin": "node src/scripts/seed-demo-admin.js",
-    "migrate:event-codes": "node src/scripts/migrate-event-codes.js",
-    "migrate:event-images": "node src/scripts/migrate-event-images-to-cloudinary.js"
+    "migrate:event-codes": "node src/scripts/migrate-event-codes.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
-    "cloudinary": "^2.11.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^5.1.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.13.4",
-    "multer": "^2.5.0",
     "nodemailer": "^10.6.6",
     "razorpay": "^2.9.8"
   },

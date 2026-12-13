@@ -14,6 +14,7 @@ import {
 } from "vitest";
 import { connectToDatabase } from "../../src/config/database.js";
 import User from "../../src/models/user.model.js";
+import User from "../../src/models/user.model.js";
 import app from "../../src/app.js";
 import { resetAuthRateLimits } from "../../src/middleware/auth-rate-limit.js";
 import { createTestDatabaseUri } from "../helpers/database-uri.js";
@@ -341,11 +342,28 @@ describe("POST /api/auth/login", () => {
       }
     }
 
-    expect(response.status).toBe(500);
+    expect(response.status).toBe(503);
     expect(response.body).toEqual({
       success: false,
       message: "Authentication is not configured",
     });
+  });
+
+  it("does not create an account when JWT signing is unavailable", async () => {
+    const secret = process.env.JWT_SECRET;
+    delete process.env.JWT_SECRET;
+    let response;
+    try {
+      response = await request(app)
+        .post("/api/auth/register")
+        .send(registrationData({ email: "no-jwt@example.com" }));
+    } finally {
+      if (secret === undefined) delete process.env.JWT_SECRET;
+      else process.env.JWT_SECRET = secret;
+    }
+
+    expect(response.status).toBe(503);
+    expect(await User.exists({ email: "no-jwt@example.com" })).toBeNull();
   });
 
   it("fails safely when JWT_SECRET is too short", async () => {
@@ -362,7 +380,7 @@ describe("POST /api/auth/login", () => {
       }
     }
 
-    expect(response.status).toBe(500);
+    expect(response.status).toBe(503);
     expect(response.body.message).toBe("Authentication is not configured");
   });
 });

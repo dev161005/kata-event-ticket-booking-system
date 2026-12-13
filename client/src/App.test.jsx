@@ -19,11 +19,9 @@ const services = vi.hoisted(() => ({
     addEventSeats: vi.fn(),
     archiveEvent: vi.fn(),
     createEvent: vi.fn(),
-    deleteUploadedEventImage: vi.fn(),
     getEvent: vi.fn(),
     listEvents: vi.fn(),
     updateEvent: vi.fn(),
-    uploadEventImage: vi.fn(),
     searchEventImage: vi.fn(),
   },
   bookings: {
@@ -833,7 +831,7 @@ describe("API-backed administration", () => {
     }));
   });
 
-  it("searches and manually replaces the event image in the admin form", async () => {
+  it("searches for an image and keeps the admin image field URL-based", async () => {
     renderAt("/login");
     signInAs(admin.email);
     await screen.findByRole("heading", { name: /admin dashboard/i });
@@ -845,75 +843,45 @@ describe("API-backed administration", () => {
       name: "Cricket Championship",
       category: "Sports",
     })));
-    expect(await screen.findByLabelText(/image url/i)).toHaveValue("/images/homepage/concert-live.webp");
-    fireEvent.change(screen.getByLabelText(/image url/i), { target: { value: "https://example.test/cricket.jpg" } });
-    expect(screen.getByLabelText(/image url/i)).toHaveValue("https://example.test/cricket.jpg");
+    const imageUrl = await screen.findByLabelText(/image url/i);
+    expect(imageUrl).toHaveValue("");
+    expect(screen.queryByLabelText(/event image$/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/category fallback selected/i)).toBeInTheDocument();
   });
 
-  it("previews and uploads an AVIF event image through the admin image API", async () => {
-    const originalCreateObjectURL = URL.createObjectURL;
-    const originalRevokeObjectURL = URL.revokeObjectURL;
-    Object.defineProperty(URL, "createObjectURL", {
-      configurable: true,
-      value: vi.fn(() => "blob:event-image-preview"),
-    });
-    Object.defineProperty(URL, "revokeObjectURL", {
-      configurable: true,
-      value: vi.fn(),
-    });
-    services.events.uploadEventImage.mockResolvedValue({
-      imageUrl: "https://images.example.test/eventbook/events/poster.avif",
-      imagePublicId: "eventbook/events/poster",
-      imageAlt: "Uploaded event image",
-      imageSource: "cloudinary",
-    });
-    services.events.deleteUploadedEventImage.mockResolvedValue({
-      success: true,
-      deleted: true,
-    });
+  it("validates HTTPS image URLs, previews valid input, and submits the URL", async () => {
+    renderAt("/login");
+    signInAs(admin.email);
+    await screen.findByRole("heading", { name: /admin dashboard/i });
+    fireEvent.click(screen.getByRole("link", { name: /create event/i }));
+    fireEvent.change(screen.getByLabelText(/event name/i), { target: { value: "Cricket Championship" } });
+    fireEvent.change(screen.getByLabelText(/description/i), { target: { value: "A cricket event." } });
+    fireEvent.change(screen.getByLabelText(/venue/i), { target: { value: "Central Stadium" } });
+    fireEvent.change(screen.getByLabelText(/date and time/i), { target: { value: "2030-04-15T18:00" } });
+    fireEvent.change(screen.getByLabelText(/ticket price/i), { target: { value: "42.50" } });
+    fireEvent.change(screen.getByLabelText(/total seats/i), { target: { value: "100" } });
 
-    try {
-      renderAt("/login");
-      signInAs(admin.email);
-      await screen.findByRole("heading", { name: /admin dashboard/i });
-      fireEvent.click(screen.getByRole("link", { name: /create event/i }));
-      const file = new File(["avif image"], "poster.avif", { type: "image/avif" });
-      fireEvent.change(screen.getByLabelText(/event image/i), { target: { files: [file] } });
+    const imageUrl = screen.getByLabelText(/image url/i);
+    fireEvent.change(imageUrl, { target: { value: "http://images.example.test/cricket.jpg" } });
+    expect(screen.getByRole("alert")).toHaveTextContent(/valid https image url/i);
+    fireEvent.click(screen.getByRole("button", { name: /save event/i }));
+    expect(services.events.createEvent).not.toHaveBeenCalled();
 
-      expect(await screen.findByText(/image uploaded successfully/i)).toBeInTheDocument();
-      expect(services.events.uploadEventImage).toHaveBeenCalledWith(file);
-      expect(screen.getByAltText("Selected event preview")).toHaveAttribute(
-        "src",
-        "blob:event-image-preview"
-      );
-      await waitFor(() => {
-        expect(screen.getAllByRole("img").some((image) =>
-          image.getAttribute("src")
-          === "https://images.example.test/eventbook/events/poster.avif"
-        )).toBe(true);
-      });
-      expect(screen.getByLabelText(/image url/i)).toHaveValue(
-        "https://images.example.test/eventbook/events/poster.avif"
-      );
-      fireEvent.click(screen.getByRole("button", { name: /remove selected image/i }));
-      await waitFor(() => {
-        expect(services.events.deleteUploadedEventImage).toHaveBeenCalledWith(
-          "eventbook/events/poster"
-        );
-        expect(screen.getByLabelText(/image url/i)).toHaveValue("");
-      });
-    } finally {
-      if (originalCreateObjectURL) {
-        Object.defineProperty(URL, "createObjectURL", { configurable: true, value: originalCreateObjectURL });
-      } else {
-        delete URL.createObjectURL;
-      }
-      if (originalRevokeObjectURL) {
-        Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: originalRevokeObjectURL });
-      } else {
-        delete URL.revokeObjectURL;
-      }
-    }
+    fireEvent.change(imageUrl, { target: { value: "https://images.example.test/cricket.jpg" } });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /cricket championship/i })).toHaveAttribute(
+      "src",
+      "https://images.example.test/cricket.jpg"
+    );
+    fireEvent.click(screen.getByRole("button", { name: /save event/i }));
+
+    await screen.findByRole("heading", { name: /admin dashboard/i });
+    expect(services.events.createEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        imageUrl: "https://images.example.test/cricket.jpg",
+      })
+    );
+    expect(services.events.createEvent.mock.calls[0][0]).not.toHaveProperty("imagePublicId");
   });
 
   it("updates an event using only backend-allowed mutable fields", async () => {

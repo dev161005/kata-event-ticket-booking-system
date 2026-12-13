@@ -22,6 +22,10 @@ function getJwtSecret() {
   return secret;
 }
 
+export function assertJwtConfiguration() {
+  getJwtSecret();
+}
+
 export function generateAuthToken(user) {
   return jwt.sign(
     { role: user.role },
