@@ -48,6 +48,7 @@ const event = {
   description: "An evening of live jazz.",
   venue: "The Glasshouse, Mumbai",
   category: "Music",
+  imageUrl: "/images/homepage/live-music.webp",
   eventDate: "2027-01-08T19:00:00.000Z",
   price: 125000,
   availableSeats: 42,
@@ -222,6 +223,15 @@ describe("API-integrated frontend", () => {
       );
     });
     expect(services.bookings.createBooking).not.toHaveBeenCalled();
+  });
+
+  it("shows the event image in a sized hero on the detail page", async () => {
+    renderAt(`/events/${event.id}`);
+
+    const image = await screen.findByRole("img", { name: /rooftop jazz evening/i });
+    expect(image).toHaveAttribute("src", event.imageUrl);
+    expect(image.parentElement).toHaveClass("h-full", "w-full");
+    expect(image.parentElement.parentElement).toHaveClass("h-56", "sm:h-80");
   });
 
   it("keeps the user on event details and displays a backend booking conflict", async () => {

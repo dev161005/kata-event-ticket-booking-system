@@ -75,8 +75,8 @@ export default function EventDetailsPage() {
   return (
     <article className="page-container py-8 sm:py-10">
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-        <div className="relative min-h-56 sm:min-h-80">
-          <EventImage aspectClassName="absolute inset-0 size-full" event={event} loading="eager" />
+        <div className="relative h-56 sm:h-80">
+          <EventImage aspectClassName="h-full w-full" event={event} loading="eager" />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-transparent to-transparent" />
           <span className="absolute bottom-6 left-6 rounded-full bg-white px-4 py-2 text-sm font-bold text-brand-800 sm:bottom-10 sm:left-10">{event.category}</span>
         </div>
