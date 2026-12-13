@@ -19,7 +19,7 @@ flowchart LR
     Cloudinary -->|Secure URL + public ID| Browser
 ```
 
-The React client is JavaScript and uses route-level pages, shared components/layouts, auth context, and API services under `client/src`. `VITE_API_URL` configures the Axios base URL. The Express application mounts `/api/auth`, `/api/events`, and `/api/bookings`, then applies not-found and centralized error handlers. Controllers validate requests and delegate business operations to services. Mongoose owns persistence and schema-level validation/indexes.
+The React client is JavaScript and uses route-level pages, shared components/layouts, auth context, and API services under `client/src`. `VITE_API_BASE_URL` configures the Axios base URL, including the `/api` prefix. The Express application mounts `/api/auth`, `/api/events`, and `/api/bookings`, then applies not-found and centralized error handlers. Controllers validate requests and delegate business operations to services. Mongoose owns persistence and schema-level validation/indexes.
 
 ## Event image storage
 

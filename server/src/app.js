@@ -24,7 +24,10 @@ app.use(
         .split(",")
         .map((value) => value.trim())
         .filter(Boolean);
-      callback(null, allowedOrigins.includes(origin));
+      if (allowedOrigins.includes(origin)) return callback(null, true);
+      const error = new Error("Origin not allowed by CORS");
+      error.status = 403;
+      return callback(error);
     },
   })
 );

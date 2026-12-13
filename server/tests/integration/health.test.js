@@ -88,7 +88,24 @@ describe("GET /api/health", () => {
     const denied = await request(app)
       .get("/api/health")
       .set("Origin", "https://not-allowed.example");
+    expect(denied.status).toBe(403);
     expect(denied.headers["access-control-allow-origin"]).toBeUndefined();
+  });
+
+  it("handles CORS preflight requests for the configured origin", async () => {
+    const response = await request(app)
+      .options("/api/health")
+      .set("Origin", "http://localhost:5173")
+      .set("Access-Control-Request-Method", "GET")
+      .set("Access-Control-Request-Headers", "authorization,content-type");
+
+    expect(response.status).toBe(204);
+    expect(response.headers["access-control-allow-origin"]).toBe(
+      "http://localhost:5173"
+    );
+    expect(response.headers["access-control-allow-headers"]).toContain(
+      "authorization"
+    );
   });
 
   it("validates required startup environment variables", () => {

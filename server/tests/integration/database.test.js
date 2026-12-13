@@ -30,10 +30,15 @@ afterEach(async () => {
 describe("MongoDB connection", () => {
   it("connects to an isolated test database", async () => {
     const log = vi.spyOn(console, "info").mockImplementation(() => {});
-    await connectToDatabase(testDatabaseUri);
+    const connect = vi.spyOn(mongoose, "connect");
+    await Promise.all([
+      connectToDatabase(testDatabaseUri),
+      connectToDatabase(testDatabaseUri),
+    ]);
 
     expect(mongoose.connection.readyState).toBe(1);
     expect(mongoose.connection.name).toBe("eventbook_connection_test");
+    expect(connect).toHaveBeenCalledOnce();
     expect(log).toHaveBeenCalledWith("MongoDB connected successfully");
   });
 
