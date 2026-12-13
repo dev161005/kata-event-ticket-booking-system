@@ -14,9 +14,32 @@ flowchart LR
     Controllers --> Services["Application services"]
     Services --> Models["Mongoose models"]
     Models --> Mongo[("MongoDB")]
+    Browser -->|Admin multipart upload| Express
+    Express -->|Validated image buffer| Cloudinary["Cloudinary<br/>eventbook/events/*"]
+    Cloudinary -->|Secure URL + public ID| Browser
 ```
 
 The React client is JavaScript and uses route-level pages, shared components/layouts, auth context, and API services under `client/src`. `VITE_API_URL` configures the Axios base URL. The Express application mounts `/api/auth`, `/api/events`, and `/api/bookings`, then applies not-found and centralized error handlers. Controllers validate requests and delegate business operations to services. Mongoose owns persistence and schema-level validation/indexes.
+
+## Event image storage
+
+Event image uploads are admin-authenticated and sent as multipart data to
+`POST /api/events/upload-image`. Multer holds at most one 4 MB image in memory
+(leaving room for multipart framing under Vercel's request-size limit);
+the server verifies the declared MIME type and file signature, then uploads
+the image buffer using Cloudinary's server-side SDK with a unique
+`eventbook/events/` public ID. The server returns the secure URL and public ID;
+MongoDB stores those fields with image attribution metadata. Cloudinary
+credentials remain server-side. Replacements update MongoDB before attempting
+to remove the old Cloudinary image, and an image is retained if another event
+still references it. Admins can remove unassociated uploads; referenced
+images cannot be deleted through that endpoint.
+
+The `client/public/images/homepage/*` files are bundled fallback artwork, not
+uploaded user content. Existing R2 URLs and available legacy
+`/uploads/events/*` files can be migrated with the idempotent
+`migrate:event-images` script. The migration verifies Cloudinary delivery and
+never deletes R2 originals; it requires Cloudinary and MongoDB credentials.
 
 ## Authentication and authorization
 

@@ -2,7 +2,14 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import Button from "../components/Button.jsx";
 import EventImage from "../components/EventImage.jsx";
-import { createEvent, getEvent, searchEventImage, updateEvent, uploadEventImage } from "../services/eventService.js";
+import {
+  createEvent,
+  deleteUploadedEventImage,
+  getEvent,
+  searchEventImage,
+  updateEvent,
+  uploadEventImage,
+} from "../services/eventService.js";
 import { getApiErrorMessage } from "../utils/apiError.js";
 
 function toLocalDateTime(value) {
@@ -32,6 +39,7 @@ const emptyForm = {
   price: "",
   totalSeats: "",
   imageUrl: "",
+  imagePublicId: "",
   imageAlt: "",
   imageSource: "",
 };
@@ -73,6 +81,7 @@ export default function AdminEventFormPage() {
           price: String(event.price / 100),
           totalSeats: String(event.totalSeats),
           imageUrl: event.imageUrl || "",
+          imagePublicId: event.imagePublicId || "",
           imageAlt: event.imageAlt || "",
           imageSource: event.imageSource || "",
         });
@@ -88,18 +97,26 @@ export default function AdminEventFormPage() {
     return () => controller.abort();
   }, [editing, id]);
 
-  const change = (key) => (event) =>
-    setForm((current) => ({ ...current, [key]: event.target.value }));
+  const change = (key) => (event) => {
+    const value = event.target.value;
+    setForm((current) => ({
+      ...current,
+      [key]: value,
+      ...(key === "imageUrl" && value.trim() !== current.imageUrl.trim()
+        ? { imagePublicId: "", imageSource: "manual" }
+        : {}),
+    }));
+  };
 
   const uploadSelectedImage = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setImageMessage("Select a JPG, JPEG, PNG, or WebP image.");
+    if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type)) {
+      setImageMessage("Select a JPG, PNG, WebP, or AVIF image.");
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setImageMessage("Event image must be 5 MB or smaller.");
+    if (file.size > 4 * 1024 * 1024) {
+      setImageMessage("Event image must be 4 MB or smaller.");
       return;
     }
     setSelectedImage(file);
@@ -114,19 +131,35 @@ export default function AdminEventFormPage() {
       setForm((current) => ({
         ...current,
         imageUrl: uploaded.imageUrl,
+        imagePublicId: uploaded.imagePublicId,
         imageAlt: uploaded.imageAlt,
         imageSource: uploaded.imageSource,
       }));
       setImageMessage("Image uploaded successfully.");
     } catch (requestError) {
       setSelectedImage(null);
+      setSelectedPreview((current) => {
+        if (current) URL.revokeObjectURL(current);
+        return "";
+      });
       setImageMessage(getApiErrorMessage(requestError, "Unable to upload event image."));
     } finally {
       setImageUploading(false);
     }
   };
 
-  const removeSelectedImage = () => {
+  const removeSelectedImage = async () => {
+    if (selectedImage && form.imageSource === "cloudinary" && form.imagePublicId) {
+      try {
+        await deleteUploadedEventImage(form.imagePublicId);
+      } catch (requestError) {
+        setImageMessage(getApiErrorMessage(
+          requestError,
+          "Unable to remove the uploaded image."
+        ));
+        return;
+      }
+    }
     setSelectedImage(null);
     setSelectedPreview((current) => {
       if (current) URL.revokeObjectURL(current);
@@ -135,6 +168,7 @@ export default function AdminEventFormPage() {
     setForm((current) => ({
       ...current,
       imageUrl: "",
+      imagePublicId: "",
       imageAlt: "",
       imageSource: "",
     }));
@@ -157,6 +191,7 @@ export default function AdminEventFormPage() {
       setForm((current) => ({
         ...current,
         imageUrl: image.imageUrl,
+        imagePublicId: "",
         imageAlt: image.imageAlt,
         imageSource: image.imageSource,
       }));
@@ -172,6 +207,7 @@ export default function AdminEventFormPage() {
 
   const submit = async (event) => {
     event.preventDefault();
+    if (submitting || imageUploading) return;
     setError("");
     const pricePaise = Math.round(Number(form.price) * 100);
     const seats = Number(form.totalSeats);
@@ -192,11 +228,10 @@ export default function AdminEventFormPage() {
           eventDate,
           ...(endDate ? { endDate } : {}),
           price: pricePaise,
-          ...(form.imageUrl.trim() ? {
-            imageUrl: form.imageUrl.trim(),
-            imageAlt: form.imageAlt.trim(),
-            imageSource: form.imageSource.trim(),
-          } : {}),
+          imageUrl: form.imageUrl.trim(),
+          imagePublicId: form.imagePublicId.trim(),
+          imageAlt: form.imageAlt.trim(),
+          imageSource: form.imageSource.trim(),
         }
       : {
             eventCode: form.eventCode,
@@ -210,6 +245,7 @@ export default function AdminEventFormPage() {
           totalSeats: seats,
           ...(form.imageUrl.trim() ? {
             imageUrl: form.imageUrl.trim(),
+            imagePublicId: form.imagePublicId.trim(),
             imageAlt: form.imageAlt.trim(),
             imageSource: form.imageSource.trim(),
           } : {}),
@@ -289,16 +325,16 @@ export default function AdminEventFormPage() {
                 <p className="text-sm font-bold text-slate-800">Event image</p>
                 <p className="mt-1 text-xs text-slate-500">Search by title, or replace with a manual HTTP/HTTPS URL.</p>
               </div>
-              <Button disabled={imageSearching} onClick={findImage} type="button" variant="secondary">
+              <Button disabled={imageSearching || imageUploading || submitting} onClick={findImage} type="button" variant="secondary">
                 {imageSearching ? "Searching…" : "Find matching image"}
               </Button>
             </div>
             <div className="mt-3 rounded-xl border border-dashed border-violet-300 bg-violet-50/40 p-4">
               <label className="mb-1.5 block text-sm font-semibold text-slate-700" htmlFor="event-image-upload">Event Image</label>
               <input
-                accept="image/jpeg,image/png,image/webp"
+                accept="image/jpeg,image/png,image/webp,image/avif"
                 className="block w-full text-sm text-slate-600 file:mr-3 file:min-h-10 file:rounded-lg file:border-0 file:bg-violet-700 file:px-4 file:font-semibold file:text-white hover:file:bg-violet-800"
-                disabled={imageUploading}
+                disabled={imageUploading || submitting}
                 id="event-image-upload"
                 onChange={uploadSelectedImage}
                 type="file"
@@ -310,7 +346,7 @@ export default function AdminEventFormPage() {
                     <img alt="Selected event preview" className="h-24 w-36 rounded-lg object-cover" src={selectedPreview} />
                   )}
                   {selectedImage && <span className="text-xs text-slate-600">{selectedImage.name}</span>}
-                  <Button disabled={imageUploading} onClick={removeSelectedImage} type="button" variant="secondary">
+                  <Button disabled={imageUploading || submitting} onClick={removeSelectedImage} type="button" variant="secondary">
                     Remove selected image
                   </Button>
                 </div>
@@ -341,7 +377,7 @@ export default function AdminEventFormPage() {
           </div>
           {error && <p aria-live="polite" role="alert" className="sm:col-span-2 text-sm font-medium text-rose-700">{error}</p>}
           <div className="flex flex-wrap gap-3 sm:col-span-2">
-            <Button disabled={submitting} type="submit">{submitting ? "Saving…" : "Save event"}</Button>
+            <Button disabled={submitting || imageUploading} type="submit">{submitting ? "Saving…" : "Save event"}</Button>
             <Link className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50" to="/admin">Cancel</Link>
           </div>
         </form>

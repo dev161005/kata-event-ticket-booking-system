@@ -7,7 +7,6 @@ import eventRoutes from "./routes/event.routes.js";
 import paymentRoutes from "./routes/payment.routes.js";
 import contactRoutes from "./routes/contact.routes.js";
 import adminRoutes from "./routes/admin.routes.js";
-import path from "node:path";
 import { webhook } from "./controllers/payment.controller.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { notFoundHandler } from "./middleware/not-found.js";
@@ -35,12 +34,6 @@ app.post(
   webhook
 );
 app.use(express.json());
-app.use(
-  "/uploads/events",
-  express.static(path.resolve(process.cwd(), "uploads", "events"), {
-    fallthrough: false,
-  })
-);
 app.get("/api/health", (_req, res) => {
   res.json({
     success: true,

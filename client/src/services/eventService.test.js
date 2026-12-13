@@ -14,9 +14,11 @@ import {
   addEventSeats,
   archiveEvent,
   createEvent,
+  deleteUploadedEventImage,
   getEvent,
   listEvents,
   updateEvent,
+  uploadEventImage,
 } from "./eventService.js";
 
 const eventDocument = {
@@ -105,6 +107,38 @@ describe("eventService API contract", () => {
     expect(api.put).toHaveBeenCalledWith(`/events/${eventDocument._id}`, {
       name: "Jazz Night Updated",
       price: 30000,
+    });
+  });
+
+  it("uploads the selected event image as multipart form data", async () => {
+    const file = new File(["image bytes"], "poster.webp", { type: "image/webp" });
+    api.post.mockResolvedValue({
+      data: {
+        success: true,
+        imageUrl: "https://images.example.test/eventbook/events/poster.webp",
+        imagePublicId: "eventbook/events/poster",
+        imageSource: "cloudinary",
+      },
+    });
+
+    await uploadEventImage(file);
+
+    const [url, formData, config] = api.post.mock.calls[0];
+    expect(url).toBe("/events/upload-image");
+    expect(formData).toBeInstanceOf(FormData);
+    expect(formData.get("image")).toBe(file);
+    expect(config.headers["Content-Type"]).toBe("multipart/form-data");
+  });
+
+  it("requests deletion only for an unassociated Cloudinary public ID", async () => {
+    api.delete.mockResolvedValue({ data: { success: true, deleted: true } });
+
+    await expect(deleteUploadedEventImage(
+      "eventbook/events/unused"
+    )).resolves.toEqual({ success: true, deleted: true });
+
+    expect(api.delete).toHaveBeenCalledWith("/events/upload-image", {
+      data: { imagePublicId: "eventbook/events/unused" },
     });
   });
 

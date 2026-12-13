@@ -124,9 +124,9 @@ Create a production client build with `npm run build:client`.
 
 | Variable | File | Purpose and default |
 | --- | --- | --- |
-| `VITE_API_URL` | `client/.env` | API base URL, including `/api`; defaults in the example to `http://localhost:5000/api`. |
+| `VITE_API_URL` | `client/.env` or Vercel client service | Optional API base URL, including `/api`; local development defaults to `http://localhost:5000/api`, while production defaults to same-origin `/api`. Leave unset for the Vercel multi-service routing below. |
 | `PORT` | `server/.env` | Express listening port; defaults to `5000`. |
-| `CLIENT_URL` | `server/.env` | Exact browser origin allowed by CORS; defaults to `http://localhost:5173`. Set it to the deployed frontend origin in each environment. |
+| `CLIENT_URL` | `server/.env` | Exact browser origin allowed by CORS; defaults to `http://localhost:5173`. Set the deployed frontend origin when the client and API use different origins. |
 | `NODE_ENV` | `server/.env` | Runtime mode; defaults to `development`. Set to `production` for deployment. |
 | `MONGODB_URI` | `server/.env` | Required MongoDB connection string and database name. Local replica-set example: `mongodb://127.0.0.1:27017/eventbook?replicaSet=rs0`. |
 | `JWT_SECRET` | `server/.env` | Required signing secret with at least 32 UTF-8 bytes. Generate a unique value locally; do not use or publish a sample value. |
@@ -136,6 +136,9 @@ Create a production client build with `npm run build:client`.
 | `AUTH_REGISTRATION_RATE_LIMIT_MAX` | `server/.env` | Maximum registration attempts per IP in the registration window; defaults to `5`. |
 | `AUTH_REGISTRATION_RATE_LIMIT_WINDOW_MS` | `server/.env` | Registration fixed-window duration in milliseconds; defaults to `3600000` (1 hour). |
 | `PAYMENT_RESERVATION_EXPIRY_MS` | `server/.env` | Pending demo-payment reservation lifetime in milliseconds; defaults to `900000` (15 minutes). |
+| `CLOUDINARY_CLOUD_NAME` | `server/.env` or Vercel server service | Cloudinary cloud name. |
+| `CLOUDINARY_API_KEY` | `server/.env` or Vercel server service | Cloudinary API key; server-side only. |
+| `CLOUDINARY_API_SECRET` | `server/.env` or Vercel server service | Cloudinary API secret; never expose it to the client. |
 | `EMAIL_ENABLED` | `server/.env` | Enables SMTP notification delivery; defaults to `false`. |
 | `EMAIL_HOST` | `server/.env` | SMTP server hostname. |
 | `EMAIL_PORT` | `server/.env` | SMTP port; defaults to `587`. |
@@ -151,7 +154,20 @@ Create a production client build with `npm run build:client`.
 | `CONTACT_RATE_LIMIT_MAX` | `server/.env` | Maximum public contact submissions per IP in the contact window; defaults to `10`. |
 | `CONTACT_RATE_LIMIT_WINDOW_MS` | `server/.env` | Public contact rate-limit window; defaults to `900000`. |
 
-The committed `.env.example` files contain no account credentials. Change local values as appropriate, keep real `.env` files private, and never paste connection strings or JWT secrets into documentation or issue reports. `VITE_API_URL` is bundled into the frontend at build time and must point to the matching API deployment.
+The committed `.env.example` files contain no account credentials. Change local values as appropriate, keep real `.env` files private, and never paste connection strings or JWT secrets into documentation or issue reports. `VITE_API_URL` is bundled into the frontend at build time; leave it unset when the frontend and API share the Vercel deployment domain.
+
+### Vercel multi-service deployment
+
+The root [vercel.json](vercel.json) defines two services:
+
+- `client` builds the Vite app from `client/` and receives all paths except `/api/*`.
+- `server` runs the Express app from `server/` and receives `/api/*`. The original `/api` prefix is preserved, matching the Express route paths.
+
+The frontend calls `/api` on the same origin in production. No service binding is configured: the browser calls the publicly routed API, and the backend currently has no server-to-server calls to another Vercel service. Do not set `VITE_API_URL` to a binding variable or `localhost` in the Vercel client build.
+
+Configure these values in Vercel for the `server` service: `MONGODB_URI` (a replica-set-capable MongoDB deployment), `JWT_SECRET` (at least 32 bytes), `RAZORPAY_KEY_ID` (must start with `rzp_test_`), `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, and all three `CLOUDINARY_*` variables. Keep payment mode at `test`; this application currently rejects live Razorpay keys. If deploying the client and API on different origins instead, configure the client build's `VITE_API_URL` and allow that exact origin in server `CLIENT_URL`. Never configure Cloudinary credentials as client or `VITE_*` variables.
+
+EventBook event-image uploads are stored in Cloudinary; the backend stores each secure URL and public ID, and no persistent server filesystem is used for new uploads. See [Cloudinary image storage](docs/cloudinary-image-storage.md) for account setup and migration from R2. Reservation expiry, email queue processing, and booking reminders still depend on in-process `setInterval` timers; serverless function instances do not guarantee continuously running timers. Move these tasks to Vercel Cron Jobs, a daemon, or another durable worker before relying on scheduled processing in production.
 
 ## Phase 18 admin dashboard and user management
 
@@ -181,7 +197,7 @@ Each authenticated user can hold at most 10 active tickets for each individual e
 
 The event listing API accepts `section=upcoming` or `section=past`. The public event page shows upcoming events first by ascending date and past events below by descending date. Archived events remain excluded.
 
-Administrators can upload JPG, JPEG, PNG, or WebP event images up to 5 MB. Uploads are stored under `server/uploads/events` and exposed through `/uploads/events/<filename>`; uploaded URLs are saved in the Event document and reused across event cards and detail/edit views.
+Administrators can upload JPEG, PNG, WebP, or AVIF event images up to 4 MB. The backend validates the MIME type and file signature, uploads through Cloudinary's server-side SDK into the `eventbook/events/` folder, and stores the secure URL and public ID in the Event document. The 4 MB limit leaves room for multipart framing under Vercel's request-size limit. Replacements delete the old Cloudinary image only after the new URL and public ID have been persisted and only when no other event references it. Bundled `/images/homepage/*` files remain as intentional fallback artwork.
 
 Registration and safe user responses normalize names to title-style capitalization with consistent internal spacing. The authenticated header shows a profile icon and a red sign-out icon.
 
@@ -425,7 +441,7 @@ Phase 7 added authenticated booking listing, owner-only detail access, and trans
 
 The React client provides the home page, searchable/filterable event catalogue, event details and booking creation, registration and login, booking history/details/cancellation, and the admin event dashboard. Routes are registered in `client/src/routes/AppRoutes.jsx`; `ProtectedRoute` and `AdminRoute` use the backend-verified profile for navigation and display only. All authorization is enforced by the backend on every protected API request.
 
-The frontend uses `client/src/services/api.js` and the auth, event, and booking endpoint adapters to call the real API. Set `VITE_API_URL` in `client/.env` to the API base URL; `client/.env.example` uses `http://localhost:5000/api`. The API's configured `CLIENT_URL` must allow the client origin.
+The frontend uses `client/src/services/api.js` and the auth, event, and booking endpoint adapters to call the real API. Set `VITE_API_URL` in `client/.env` to the API base URL when needed; `client/.env.example` uses `http://localhost:5000/api`, and production defaults to same-origin `/api`. The API's configured `CLIENT_URL` must allow the client origin when the client and API use different origins.
 
 After login, the JWT is held in `sessionStorage` for the current browser tab and is sent as a Bearer token. The frontend verifies any existing token with `GET /api/auth/me` before restoring the user profile. This is not an HttpOnly-cookie design: browser script execution can access session storage, so production deployments should pair it with a strong Content Security Policy and consider a backend-managed secure cookie architecture.
 

@@ -72,6 +72,11 @@ const eventSchema = new mongoose.Schema(
         message: "imageUrl must be a valid HTTP, HTTPS, or local /images URL",
       },
     },
+    imagePublicId: {
+      type: String,
+      trim: true,
+      maxlength: 300,
+    },
     imageAlt: {
       type: String,
       trim: true,

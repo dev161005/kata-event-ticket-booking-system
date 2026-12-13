@@ -1,30 +1,56 @@
 import { Menu, UserCog } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Outlet } from "react-router-dom";
 import AdminSidebar from "../components/AdminSidebar.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 
 export default function AdminLayout() {
-  const [open, setOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [sidebarState, setSidebarState] = useState({
+    mobileOpen: false,
+    desktopCollapsed: false,
+  });
   const { user, logout } = useAuth();
+  const { mobileOpen, desktopCollapsed } = sidebarState;
+
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") {
+        setSidebarState((value) => ({ ...value, mobileOpen: false }));
+      }
+    };
+
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [mobileOpen]);
+
+  const closeMobileNavigation = () =>
+    setSidebarState((value) => ({ ...value, mobileOpen: false }));
+
+  const toggleMobileNavigation = () =>
+    setSidebarState((value) => ({ ...value, mobileOpen: !value.mobileOpen }));
+
+  const toggleDesktopSidebar = () =>
+    setSidebarState((value) => ({ ...value, desktopCollapsed: !value.desktopCollapsed }));
+
   return (
     <div className="min-h-screen bg-[#f7f5fb] lg:flex">
       <AdminSidebar
-        open={open}
-        collapsed={collapsed}
-        onClose={() => setOpen(false)}
-        onToggleCollapsed={() => setCollapsed((value) => !value)}
+        open={mobileOpen}
+        collapsed={desktopCollapsed}
+        onClose={closeMobileNavigation}
+        onToggleCollapsed={toggleDesktopSidebar}
       />
-      <div className="min-w-0 flex-1">
+      <div className={`${desktopCollapsed ? "lg:ml-20" : "lg:ml-72"} min-w-0 flex-1 transition-[margin] duration-200`}>
         <header className="sticky top-0 z-40 flex min-h-16 items-center justify-between border-b border-violet-100 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
-              aria-label={open ? "Close admin navigation" : "Open admin navigation"}
+              aria-label={mobileOpen ? "Close admin navigation" : "Open admin navigation"}
               aria-controls="admin-navigation-drawer"
-              aria-expanded={open}
-              className={`${open ? "bg-violet-700 text-white" : "border-violet-100 text-violet-800"} flex size-10 shrink-0 items-center justify-center rounded-xl border lg:hidden`}
-              onClick={() => setOpen((value) => !value)}
+              aria-expanded={mobileOpen}
+              className={`${mobileOpen ? "bg-violet-700 text-white" : "border-violet-100 text-violet-800"} flex size-10 shrink-0 items-center justify-center rounded-xl border lg:hidden`}
+              onClick={toggleMobileNavigation}
               type="button"
             >
               <Menu aria-hidden="true" size={20} />

@@ -19,9 +19,11 @@ const services = vi.hoisted(() => ({
     addEventSeats: vi.fn(),
     archiveEvent: vi.fn(),
     createEvent: vi.fn(),
+    deleteUploadedEventImage: vi.fn(),
     getEvent: vi.fn(),
     listEvents: vi.fn(),
     updateEvent: vi.fn(),
+    uploadEventImage: vi.fn(),
     searchEventImage: vi.fn(),
   },
   bookings: {
@@ -715,7 +717,7 @@ describe("API-backed administration", () => {
     expect(screen.getByRole("link", { name: /seat management/i })).toBeInTheDocument();
   });
 
-  it("keeps the desktop admin sidebar in normal document flow", async () => {
+  it("keeps the desktop admin sidebar fixed while reserving workspace space", async () => {
     renderAt("/login");
     signInAs(admin.email);
 
@@ -723,8 +725,8 @@ describe("API-backed administration", () => {
     const sidebar = screen.getByRole("complementary");
     const workspace = sidebar.nextElementSibling;
 
-    expect(sidebar).toHaveClass("lg:relative", "lg:inset-auto", "lg:h-screen");
-    expect(workspace).not.toHaveClass("lg:ml-72");
+    expect(sidebar).toHaveClass("fixed", "lg:left-0", "lg:top-0", "lg:h-screen");
+    expect(workspace).toHaveClass("lg:ml-72");
   });
 
   it("activates only the matching event sidebar route", async () => {
@@ -767,10 +769,27 @@ describe("API-backed administration", () => {
     fireEvent.click(toggle);
     expect(sidebar).toHaveClass("lg:w-20");
     expect(sidebar).not.toHaveClass("lg:w-72");
+    expect(sidebar.parentElement.children[1]).toHaveClass("lg:ml-20");
 
     const expand = screen.getByRole("button", { name: "Expand admin sidebar" });
     fireEvent.click(expand);
     expect(sidebar).toHaveClass("lg:w-72");
+    expect(sidebar.parentElement.children[1]).toHaveClass("lg:ml-72");
+  });
+
+  it("preserves the desktop sidebar collapse state across admin routes", async () => {
+    renderAt("/login");
+    signInAs(admin.email);
+
+    await screen.findByRole("heading", { name: /admin dashboard/i });
+    fireEvent.click(screen.getByRole("button", { name: "Collapse admin sidebar" }));
+
+    window.history.pushState({}, "", "/admin/users");
+    fireEvent.popState(window);
+
+    await screen.findByRole("heading", { name: /user management/i });
+    expect(screen.getByRole("complementary")).toHaveClass("lg:w-20");
+    expect(screen.getByRole("button", { name: "Expand admin sidebar" })).toBeInTheDocument();
   });
 
   it("allows an administrator account to open event management", async () => {
@@ -829,6 +848,72 @@ describe("API-backed administration", () => {
     expect(await screen.findByLabelText(/image url/i)).toHaveValue("/images/homepage/concert-live.webp");
     fireEvent.change(screen.getByLabelText(/image url/i), { target: { value: "https://example.test/cricket.jpg" } });
     expect(screen.getByLabelText(/image url/i)).toHaveValue("https://example.test/cricket.jpg");
+  });
+
+  it("previews and uploads an AVIF event image through the admin image API", async () => {
+    const originalCreateObjectURL = URL.createObjectURL;
+    const originalRevokeObjectURL = URL.revokeObjectURL;
+    Object.defineProperty(URL, "createObjectURL", {
+      configurable: true,
+      value: vi.fn(() => "blob:event-image-preview"),
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      configurable: true,
+      value: vi.fn(),
+    });
+    services.events.uploadEventImage.mockResolvedValue({
+      imageUrl: "https://images.example.test/eventbook/events/poster.avif",
+      imagePublicId: "eventbook/events/poster",
+      imageAlt: "Uploaded event image",
+      imageSource: "cloudinary",
+    });
+    services.events.deleteUploadedEventImage.mockResolvedValue({
+      success: true,
+      deleted: true,
+    });
+
+    try {
+      renderAt("/login");
+      signInAs(admin.email);
+      await screen.findByRole("heading", { name: /admin dashboard/i });
+      fireEvent.click(screen.getByRole("link", { name: /create event/i }));
+      const file = new File(["avif image"], "poster.avif", { type: "image/avif" });
+      fireEvent.change(screen.getByLabelText(/event image/i), { target: { files: [file] } });
+
+      expect(await screen.findByText(/image uploaded successfully/i)).toBeInTheDocument();
+      expect(services.events.uploadEventImage).toHaveBeenCalledWith(file);
+      expect(screen.getByAltText("Selected event preview")).toHaveAttribute(
+        "src",
+        "blob:event-image-preview"
+      );
+      await waitFor(() => {
+        expect(screen.getAllByRole("img").some((image) =>
+          image.getAttribute("src")
+          === "https://images.example.test/eventbook/events/poster.avif"
+        )).toBe(true);
+      });
+      expect(screen.getByLabelText(/image url/i)).toHaveValue(
+        "https://images.example.test/eventbook/events/poster.avif"
+      );
+      fireEvent.click(screen.getByRole("button", { name: /remove selected image/i }));
+      await waitFor(() => {
+        expect(services.events.deleteUploadedEventImage).toHaveBeenCalledWith(
+          "eventbook/events/poster"
+        );
+        expect(screen.getByLabelText(/image url/i)).toHaveValue("");
+      });
+    } finally {
+      if (originalCreateObjectURL) {
+        Object.defineProperty(URL, "createObjectURL", { configurable: true, value: originalCreateObjectURL });
+      } else {
+        delete URL.createObjectURL;
+      }
+      if (originalRevokeObjectURL) {
+        Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: originalRevokeObjectURL });
+      } else {
+        delete URL.revokeObjectURL;
+      }
+    }
   });
 
   it("updates an event using only backend-allowed mutable fields", async () => {

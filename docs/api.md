@@ -54,9 +54,17 @@ The API source is the Express route/controller/validator implementation. Payment
 
 - **Authentication:** Admin only.
 - **Body:** `multipart/form-data` with a single `image` field.
-- **Accepted MIME types:** `image/jpeg`, `image/png`, `image/webp`.
-- **Maximum size:** 5 MB.
-- **Success (`201`):** `{ "success": true, "imageUrl": "/uploads/events/<generated-file>", "imageAlt": "<filename>", "imageSource": "admin-upload" }`
+- **Accepted MIME types:** `image/jpeg`, `image/png`, `image/webp`, `image/avif`; the backend also checks the file signature.
+- **Maximum size:** 4 MB. This leaves room for multipart framing under Vercel's request-size limit.
+- **Storage:** Image buffer uploaded to Cloudinary with a unique `eventbook/events/` public ID.
+- **Success (`201`):** `{ "success": true, "imageUrl": "<Cloudinary secure_url>", "imagePublicId": "eventbook/events/<generated-id>", "imageAlt": "Uploaded event image", "imageSource": "cloudinary" }`
+- **Errors:** `400` for unsupported, invalid, or oversized files; `502` for Cloudinary failures; `503` when Cloudinary is not configured.
+
+### `DELETE /events/upload-image`
+
+- **Authentication:** Admin only.
+- **Body:** `{ "imagePublicId": "eventbook/events/<generated-id>" }`.
+- **Behavior:** Deletes only managed Cloudinary image IDs that are not associated with an event. Returns `409` if an event still references the image.
 
 ## Phase 16 public and support routes
 

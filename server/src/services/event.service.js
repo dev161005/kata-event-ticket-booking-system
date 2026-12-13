@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import Event from "../models/event.model.js";
 import { findEventImage, getCategoryFallback, isValidImageUrl } from "./event-image.service.js";
-import { removeUploadedEventImage } from "../middleware/event-image-upload.js";
+import { getCloudinaryImageStorage } from "./cloudinary-image-storage.service.js";
 
 const visibleEventFilter = { isArchived: { $ne: true } };
 
@@ -12,13 +12,18 @@ export async function createEvent(eventData, adminId) {
       image = process.env.VITEST
         ? {
             imageUrl: getCategoryFallback(eventData.category),
+            imagePublicId: "",
             imageAlt: `${eventData.name} - ${eventData.category}`,
             imageSource: "local-category-fallback",
           }
-        : await findEventImage(eventData);
+        : {
+            ...(await findEventImage(eventData)),
+            imagePublicId: "",
+          };
     } else {
       image = {
         imageUrl: eventData.imageUrl,
+        imagePublicId: eventData.imagePublicId || "",
         imageAlt: eventData.imageAlt || `${eventData.name} - ${eventData.category}`,
         imageSource: eventData.imageSource || "manual",
       };
@@ -153,30 +158,70 @@ export function getEventById(id) {
 
 export async function updateEvent(id, update) {
   const current = await Event.findOne({ _id: id, ...visibleEventFilter });
-  if (current && !isValidImageUrl(update.imageUrl) && !isValidImageUrl(current.imageUrl)) {
+  if (
+    current?.imagePublicId
+    && update.imageUrl === current.imageUrl
+    && !update.imagePublicId
+  ) {
+    update = {
+      ...update,
+      imagePublicId: current.imagePublicId,
+      imageSource: current.imageSource,
+    };
+  }
+  if (
+    current
+    && update.imageUrl !== undefined
+    && update.imageUrl !== current.imageUrl
+    && update.imagePublicId === undefined
+  ) {
+    update = {
+      ...update,
+      imagePublicId: "",
+      imageSource: update.imageSource || "manual",
+    };
+  }
+  if (update.imageUrl === "") {
+    const merged = { ...current?.toObject(), ...update };
+    update = {
+      ...update,
+      imageUrl: getCategoryFallback(merged.category),
+      imagePublicId: "",
+      imageAlt: `${merged.name} - ${merged.category}`,
+      imageSource: "local-category-fallback",
+    };
+  } else if (current && !isValidImageUrl(update.imageUrl) && !isValidImageUrl(current.imageUrl)) {
     const merged = { ...current.toObject(), ...update };
     const image = process.env.VITEST
       ? {
           imageUrl: getCategoryFallback(merged.category),
+          imagePublicId: "",
           imageAlt: `${merged.name} - ${merged.category}`,
           imageSource: "local-category-fallback",
         }
-      : await findEventImage(merged);
+      : {
+          ...(await findEventImage(merged)),
+          imagePublicId: "",
+        };
     update = { ...update, ...image };
   }
-  const event = await Event.findOneAndUpdate(
+  const persist = () => Event.findOneAndUpdate(
     { _id: id, ...visibleEventFilter },
     { $set: update },
     { returnDocument: "after", runValidators: true }
   );
+  const event = current?.imagePublicId && update.imagePublicId !== current.imagePublicId
+    ? await getCloudinaryImageStorage().replaceImage({
+        previousPublicId: current.imagePublicId,
+        nextPublicId: update.imagePublicId,
+        persist,
+        canDeletePrevious: async (publicId) => !await Event.exists({
+          _id: { $ne: current._id },
+          imagePublicId: publicId,
+        }),
+      })
+    : await persist();
   if (event) {
-    if (
-      current?.imageUrl &&
-      update.imageUrl &&
-      update.imageUrl !== current.imageUrl
-    ) {
-      removeUploadedEventImage(current.imageUrl);
-    }
     return { event };
   }
 

@@ -25,7 +25,7 @@ export default function AdminSidebar({ open, collapsed, onClose, onToggleCollaps
       )}
       <aside
         id="admin-navigation-drawer"
-        className={`${open ? "translate-x-0" : "-translate-x-full"} fixed bottom-0 left-0 top-16 z-50 flex w-72 flex-col overflow-y-auto bg-[#17142f] px-5 py-6 text-white transition-[width,transform,padding] duration-200 lg:relative lg:inset-auto lg:z-auto lg:h-screen lg:shrink-0 lg:translate-x-0 lg:overflow-y-auto ${collapsed ? "lg:w-20 lg:px-2" : "lg:w-72 lg:px-5"}`}
+        className={`${open ? "translate-x-0" : "-translate-x-full"} fixed bottom-0 left-0 top-16 z-50 flex w-72 flex-col overflow-y-auto bg-[#17142f] px-5 py-6 text-white transition-[width,transform,padding] duration-200 lg:bottom-0 lg:left-0 lg:top-0 lg:z-30 lg:h-screen lg:translate-x-0 ${collapsed ? "lg:w-20 lg:px-2" : "lg:w-72 lg:px-5"}`}
       >
         <div className="flex items-center justify-between">
           <button
@@ -38,14 +38,16 @@ export default function AdminSidebar({ open, collapsed, onClose, onToggleCollaps
           >
             <Menu aria-hidden="true" size={20} />
           </button>
-          {!collapsed && (
-            <Link aria-label="EventBook admin home" className="ml-3 flex min-w-0 items-center gap-3" to="/admin">
-              <span className="min-w-0">
-                <span className="block text-lg font-bold">EventBook</span>
-                <span className="block text-xs text-violet-200">Admin workspace</span>
-              </span>
-            </Link>
-          )}
+          <Link
+            aria-label="EventBook admin home"
+            className={`${collapsed ? "lg:hidden" : ""} ml-3 flex min-w-0 items-center gap-3`}
+            to="/admin"
+          >
+            <span className="min-w-0">
+              <span className="block text-lg font-bold">EventBook</span>
+              <span className="block text-xs text-violet-200">Admin workspace</span>
+            </span>
+          </Link>
           <button aria-label="Close admin drawer" className="ml-auto flex size-10 items-center justify-center rounded-xl text-violet-100 lg:hidden" onClick={onClose} type="button">
             <X aria-hidden="true" size={20} />
           </button>
@@ -58,6 +60,7 @@ export default function AdminSidebar({ open, collapsed, onClose, onToggleCollaps
             return (
               <Link
                 aria-label={collapsed ? label : undefined}
+                aria-current={active ? "page" : undefined}
                 className={`${active ? "bg-violet-600 text-white shadow-lg shadow-violet-950/20" : "text-violet-100 hover:bg-white/10"} flex min-h-12 items-center gap-3 rounded-xl ${collapsed ? "lg:justify-center lg:px-0" : "px-4"} text-sm font-semibold`}
                 key={to}
                 onClick={onClose}
