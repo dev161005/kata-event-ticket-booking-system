@@ -109,7 +109,8 @@ See [database.md](database.md) for field definitions and indexes.
 - Protected requests verify token claims and reload the user; admin authorization uses the database role.
 - Booking owner IDs are never trusted from request bodies.
 - Input is validated before service/database operations. Event search text is escaped before it becomes a regular expression.
-- CORS allows the configured `CLIENT_URL`; it does not authorize users.
+- CORS allows configured `CLIENT_URL` origins plus the EventBook production
+  frontend and local Vite origin; it does not authorize users.
 - Authentication rate limiting is implemented with process-local fixed windows and should use a shared store across replicas.
 - The client uses JavaScript-readable `sessionStorage`; an XSS issue can expose a token.
 - The health endpoint confirms the HTTP API responds but does not check database availability.

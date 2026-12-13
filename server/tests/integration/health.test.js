@@ -129,9 +129,32 @@ describe("GET /api/health", () => {
     expect(response.headers["access-control-allow-origin"]).toBe(
       "http://localhost:5173"
     );
-    expect(response.headers["access-control-allow-headers"]).toContain(
-      "authorization"
+    expect(
+      response.headers["access-control-allow-headers"].toLowerCase()
+    ).toContain("authorization");
+  });
+
+  it("allows the production frontend to preflight the registration endpoint", async () => {
+    const response = await request(app)
+      .options("/api/auth/register")
+      .set("Origin", "https://kata-event-ticket-booking-system-rl.vercel.app")
+      .set("Access-Control-Request-Method", "POST")
+      .set("Access-Control-Request-Headers", "authorization,content-type");
+
+    expect(response.status).toBe(204);
+    expect(response.headers["access-control-allow-origin"]).toBe(
+      "https://kata-event-ticket-booking-system-rl.vercel.app"
     );
+    expect(response.headers["access-control-allow-methods"]).toBe(
+      "GET,POST,PUT,PATCH,DELETE,OPTIONS"
+    );
+    expect(
+      response.headers["access-control-allow-headers"]
+        .toLowerCase()
+        .split(",")
+        .map((header) => header.trim())
+    ).toEqual(expect.arrayContaining(["authorization", "content-type"]));
+    expect(response.headers["access-control-allow-credentials"]).toBeUndefined();
   });
 
   it("validates listener settings without requiring MongoDB or JWT at startup", () => {

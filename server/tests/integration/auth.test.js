@@ -20,6 +20,8 @@ import { resetAuthRateLimits } from "../../src/middleware/auth-rate-limit.js";
 import { createTestDatabaseUri } from "../helpers/database-uri.js";
 
 const testSecret = "phase3-integration-test-secret-0123456789";
+const productionFrontendOrigin =
+  "https://kata-event-ticket-booking-system-rl.vercel.app";
 const registrationData = (overrides = {}) => ({
   name: "Morgan Example",
   email: "morgan@example.com",
@@ -172,6 +174,19 @@ describe("POST /api/auth/register", () => {
     );
     expect(storedUser.password).not.toBe("correct-horse-42");
     expect(storedUser.password).toMatch(/^\$2[aby]\$\d\d\$/);
+  });
+
+  it("accepts registration from the production frontend origin", async () => {
+    const response = await request(app)
+      .post("/api/auth/register")
+      .set("Origin", productionFrontendOrigin)
+      .send(registrationData());
+
+    expect(response.status).toBe(201);
+    expect(response.headers["access-control-allow-origin"]).toBe(
+      productionFrontendOrigin
+    );
+    expect(response.body.success).toBe(true);
   });
 
   it.each([

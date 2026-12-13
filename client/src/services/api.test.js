@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import api from "./api.js";
+import api, { normalizeApiBaseUrl } from "./api.js";
 import { clearAuthToken, setAuthToken } from "./authToken.js";
 import { getCurrentUser, login } from "./authService.js";
 
@@ -23,6 +23,32 @@ afterEach(() => {
 
 beforeEach(() => {
   clearAuthToken();
+});
+
+describe("API base URL", () => {
+  it("adds the API prefix to a backend origin", () => {
+    const baseURL = normalizeApiBaseUrl(
+      "https://kata-event-ticket-booking-system-rv.vercel.app"
+    );
+    expect(baseURL).toBe(
+      "https://kata-event-ticket-booking-system-rv.vercel.app/api"
+    );
+    expect(api.getUri({ baseURL, url: "/auth/register" })).toBe(
+      "https://kata-event-ticket-booking-system-rv.vercel.app/api/auth/register"
+    );
+  });
+
+  it("preserves a configured API prefix and local development URL", () => {
+    expect(
+      normalizeApiBaseUrl(
+        "https://kata-event-ticket-booking-system-rv.vercel.app/api/"
+      )
+    ).toBe("https://kata-event-ticket-booking-system-rv.vercel.app/api");
+    expect(normalizeApiBaseUrl("http://localhost:5000/api")).toBe(
+      "http://localhost:5000/api"
+    );
+    expect(normalizeApiBaseUrl("/api/")).toBe("/api");
+  });
 });
 
 describe("API authentication interceptor", () => {

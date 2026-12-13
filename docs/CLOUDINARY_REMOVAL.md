@@ -69,7 +69,7 @@ The existing two-project setup remains:
 - Import the repository as a separate Vercel project.
 - Set Root Directory to `client`; use the Vite framework.
 - Build command: `npm run build`; output directory: `dist`.
-- Set `VITE_API_BASE_URL=https://YOUR-BACKEND-DOMAIN/api`.
+- Set `VITE_API_BASE_URL=https://kata-event-ticket-booking-system-rv.vercel.app/api`.
 - `client/vercel.json` retains the SPA fallback for React Router refreshes.
 
 ### Backend project
@@ -78,8 +78,9 @@ The existing two-project setup remains:
 - Set Root Directory to `server`; retain the existing `server/vercel.json`
   `@vercel/node` entry at `api/index.js`.
 - Configure `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL`, and `NODE_ENV` as needed
-  for the application. Razorpay and SMTP variables remain conditional on those
-  features being enabled.
+  for the application. Set `CLIENT_URL=https://kata-event-ticket-booking-system-rl.vercel.app`
+  (or a comma-separated list that includes it). Razorpay and SMTP variables
+  remain conditional on those features being enabled.
 - Do not configure any image-provider secrets.
 - Configure MongoDB Atlas network access and transaction support as before.
 

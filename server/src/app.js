@@ -13,6 +13,11 @@ import { notFoundHandler } from "./middleware/not-found.js";
 import { securityHeaders } from "./middleware/security-headers.js";
 import { requireDatabase } from "./middleware/require-database.js";
 
+const defaultAllowedOrigins = [
+  "http://localhost:5173",
+  "https://kata-event-ticket-booking-system-rl.vercel.app",
+];
+
 const app = express();
 
 app.disable("x-powered-by");
@@ -21,15 +26,22 @@ app.use(
   cors({
     origin(origin, callback) {
       if (!origin) return callback(null, true);
-      const allowedOrigins = env.clientUrl
-        .split(",")
-        .map((value) => value.trim())
-        .filter(Boolean);
-      if (allowedOrigins.includes(origin)) return callback(null, true);
+      const allowedOrigins = new Set([
+        ...defaultAllowedOrigins,
+        ...env.clientUrl
+          .split(",")
+          .map((value) => value.trim())
+          .filter(Boolean),
+      ]);
+      if (allowedOrigins.has(origin)) return callback(null, true);
       const error = new Error("Origin not allowed by CORS");
       error.status = 403;
       return callback(error);
     },
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    credentials: false,
+    optionsSuccessStatus: 204,
   })
 );
 app.post(

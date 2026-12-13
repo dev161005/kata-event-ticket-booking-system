@@ -1,8 +1,18 @@
 import axios from "axios";
 import { clearAuthToken, getAuthToken } from "./authToken.js";
 
+export function normalizeApiBaseUrl(baseURL) {
+  const value = typeof baseURL === "string" ? baseURL.trim() : "";
+  const normalized = value.replace(/\/+$/, "");
+  if (!normalized) return "/api";
+  if (/^https?:\/\/[^/?#]+$/i.test(normalized)) {
+    return `${normalized}/api`;
+  }
+  return normalized;
+}
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || "/api",
+  baseURL: normalizeApiBaseUrl(import.meta.env.VITE_API_BASE_URL),
   headers: {
     "Content-Type": "application/json",
   },
