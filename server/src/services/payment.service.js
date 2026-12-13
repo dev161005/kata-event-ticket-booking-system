@@ -9,6 +9,10 @@ import {
   notifyBookingConfirmed,
   notifyPaymentFailure,
 } from "./email-notification.service.js";
+import {
+  createTicketsForBooking,
+  ensureTicketsForBooking,
+} from "./ticket.service.js";
 import { getUserTicketAllowance } from "./ticket-limit.service.js";
 
 class PaymentPriceOverflowError extends Error {}
@@ -380,6 +384,7 @@ export async function verifyPayment({
     return { wrongOrder: true };
   }
   if (payment.status === "SUCCESS") {
+    await ensureTicketsForBooking(payment.booking);
     await populatePaymentResult(payment);
     await notifyBookingConfirmed({
       bookingId: payment.booking,
@@ -475,6 +480,10 @@ export async function verifyPayment({
           { $set: { status: "confirmed" } },
           { returnDocument: "after", session }
         );
+        if (!confirmed || !confirmedBooking) {
+          throw new Error("Unable to confirm the captured payment booking");
+        }
+        await createTicketsForBooking(confirmedBooking, session);
         result = { payment: confirmed, booking: confirmedBooking };
       });
     } finally {
@@ -648,7 +657,7 @@ export async function handleRazorpayWebhook({ rawBody, signature }) {
   } catch {
     return { invalidPayload: true };
   }
-  const eventId = payload.event_id || payload.event;
+  const eventId = payload.event_id;
   const entity = payload.payload?.payment?.entity || payload.payload?.order?.entity;
   const orderId = entity?.order_id || payload.payload?.order?.entity?.id;
   const providerPaymentId = payload.payload?.payment?.entity?.id;
@@ -674,6 +683,7 @@ export async function handleRazorpayWebhook({ rawBody, signature }) {
 
   if (eventId && payment.webhookEventIds?.includes(eventId)) {
     if (payment.status === "SUCCESS") {
+      await ensureTicketsForBooking(payment.booking);
       await notifyBookingConfirmed({
         bookingId: payment.booking,
         paymentId: payment.providerPaymentId,
@@ -683,13 +693,6 @@ export async function handleRazorpayWebhook({ rawBody, signature }) {
     }
     return { duplicate: true };
   }
-  if (eventId) {
-    await Payment.updateOne(
-      { _id: payment._id },
-      { $addToSet: { webhookEventIds: eventId } }
-    );
-  }
-
   const eventName = payload.event;
   if (eventName === "payment.captured" || eventName === "order.paid") {
     const session = await mongoose.startSession();
@@ -729,13 +732,13 @@ export async function handleRazorpayWebhook({ rawBody, signature }) {
           status: "pending",
         }).session(session);
         if (!booking) return;
-        await Booking.findOneAndUpdate(
+        const confirmedBooking = await Booking.findOneAndUpdate(
           { _id: booking._id, status: "pending" },
           { $set: { status: "confirmed" } },
-          { session }
+          { returnDocument: "after", session }
         );
-        await Payment.findOneAndUpdate(
-          { _id: current._id },
+        const confirmedPayment = await Payment.findOneAndUpdate(
+          { _id: current._id, status: { $in: ["PENDING", "AUTHORIZED"] } },
           {
             $set: {
               status: "SUCCESS",
@@ -745,6 +748,10 @@ export async function handleRazorpayWebhook({ rawBody, signature }) {
           },
           { session }
         );
+        if (!confirmedBooking || !confirmedPayment) {
+          throw new Error("Unable to confirm the captured webhook payment");
+        }
+        await createTicketsForBooking(confirmedBooking, session);
       });
     } finally {
       await session.endSession();
@@ -783,8 +790,15 @@ export async function handleRazorpayWebhook({ rawBody, signature }) {
       await session.endSession();
     }
   }
+  if (eventId) {
+    await Payment.updateOne(
+      { _id: payment._id },
+      { $addToSet: { webhookEventIds: eventId } }
+    );
+  }
   const updatedPayment = await Payment.findById(payment._id);
   if (updatedPayment?.status === "SUCCESS") {
+    await ensureTicketsForBooking(updatedPayment.booking);
     await notifyBookingConfirmed({
       bookingId: updatedPayment.booking,
       paymentId: updatedPayment.providerPaymentId,

@@ -94,6 +94,9 @@ export default function BookingDetailsPage() {
         </dl>
         {notice && <p aria-live="polite" className="mt-4 text-sm text-emerald-700">{notice}</p>}
         {error && <p aria-live="polite" role="alert" className="mt-4 text-sm text-rose-700">{error}</p>}
+        {["confirmed", "cancelled"].includes(booking.status) && (
+          <Link className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-brand-700 px-4 font-semibold text-white hover:bg-brand-800" to={`/my-tickets/${booking.id}`}>View individual tickets</Link>
+        )}
         {canCancel && <button className="mt-5 min-h-11 rounded-xl border border-rose-200 px-4 font-semibold text-rose-700 hover:bg-rose-50" onClick={() => setConfirming(true)} type="button">Cancel booking</button>}
       </div>
       {confirming && (

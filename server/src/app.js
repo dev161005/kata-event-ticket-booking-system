@@ -3,6 +3,7 @@ import express from "express";
 import { env } from "./config/env.js";
 import authRoutes from "./routes/auth.routes.js";
 import bookingRoutes from "./routes/booking.routes.js";
+import ticketRoutes from "./routes/ticket.routes.js";
 import eventRoutes from "./routes/event.routes.js";
 import paymentRoutes from "./routes/payment.routes.js";
 import contactRoutes from "./routes/contact.routes.js";
@@ -61,6 +62,7 @@ app.get("/api/health", (_req, res) => {
 app.use("/api/auth", requireDatabase, authRoutes);
 app.use("/api/events", requireDatabase, eventRoutes);
 app.use("/api/bookings", requireDatabase, bookingRoutes);
+app.use("/api/tickets", requireDatabase, ticketRoutes);
 app.use("/api/payments", requireDatabase, paymentRoutes);
 app.use("/api/contact", contactRoutes);
 app.use("/api/admin", requireDatabase, adminRoutes);

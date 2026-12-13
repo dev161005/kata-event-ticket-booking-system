@@ -36,6 +36,55 @@ The API source is the Express route/controller/validator implementation. Payment
 - **Success (`200`):** Safe profile fields, aggregate booking statistics, and recent booking history.
 - `400` invalid ID, `403` regular-user access, `404` customer not found, and `500` aggregate/query failure responses use the standard API error shape.
 
+## Individual ticket APIs
+
+Tickets are created only after the backend confirms a captured payment. One
+booking of `N` tickets produces exactly `N` ticket records. A user must be
+authenticated and own the booking to view tickets or download a PDF.
+
+### `GET /tickets/bookings/:bookingId`
+
+- **Authentication:** Booking owner.
+- **Success (`200`):** `{ "success": true, "booking": {...}, "tickets": [...] }`.
+- Each ticket includes its random ticket ID, unique code, sequence, status,
+  event details, booking reference, customer name, and a distinct
+  `qrCodeDataUrl` for a valid ticket. QR token hashes are never returned.
+- `404` for another user's booking, an unpaid/pending booking, or an unknown
+  booking. `500` indicates missing/inconsistent ticket records.
+
+### `GET /tickets/:ticketId/pdf`
+
+- **Authentication:** Ticket owner.
+- **Success (`200`):** An individual `application/pdf` attachment containing
+  that ticket's event/booking details, code, status, and QR image when valid.
+- **Errors:** `400` malformed ticket UUID; `404` ticket not owned by the user.
+
+### `GET /admin/tickets`
+
+- **Authentication:** Admin bearer token.
+- **Query:** `page` (default 1), `limit` (default 50, maximum 100), optional
+  `eventId`, `search` (ticket code), and `status` (`VALID`, `CHECKED_IN`, or
+  `CANCELLED`).
+- **Success (`200`):** `{ "success": true, "tickets": [...], "pagination": {...} }`.
+
+### `POST /admin/tickets/check-in`
+
+- **Authentication:** Admin bearer token; limited to 30 attempts per IP per
+  minute per server process.
+- **QR body:** `{ "ticketId": "UUID", "token": "opaque-random-token" }`.
+- **Manual body:** `{ "ticketCode": "EB-..." }`.
+- **Success (`200`):** Atomically changes a valid paid ticket to `CHECKED_IN`
+  and returns safe ticket/event/customer fields. Its QR credentials are
+  invalidated.
+- **Errors:** `400` malformed or invalid QR credential; `404` unknown ticket;
+  `409` unpaid, cancelled, or already checked-in ticket; `403` non-admin.
+
+The customer route `/my-tickets/:bookingId` requires login. Confirmation emails
+link to this private route and do not contain QR credentials. Each valid-ticket
+page/PDF request issues a new random token and stores only its SHA-256 hash;
+recently issued hashes are retained (up to 10) so the displayed QR and a
+downloaded PDF can both be used. Check-in or cancellation clears all hashes.
+
 ## Phase 17 booking and event APIs
 
 ### `GET /bookings/allowance/:eventId`

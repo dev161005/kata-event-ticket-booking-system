@@ -179,6 +179,9 @@ export async function cancel(req, res) {
     if (result.alreadyCancelled) {
       return respondError(res, 409, "Booking has already been cancelled");
     }
+    if (result.checkedInTickets) {
+      return respondError(res, 409, "Bookings with checked-in tickets cannot be cancelled");
+    }
     if (result.started) {
       return respondError(res, 409, "Bookings cannot be cancelled after an event has started");
     }

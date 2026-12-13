@@ -49,12 +49,26 @@ The `eventCode` uniqueness constraint is a database unique index; duplicate valu
 | `status` | String | Defaults to `confirmed` | Enum: `confirmed`, `cancelled`; `status_1` index. |
 | `createdAt`, `updatedAt` | Date | Mongoose timestamps | Maintained by Mongoose. |
 
+## Ticket
+
+| Field | Type | Required/default | Validation/index |
+| --- | --- | --- | --- |
+| `_id` | ObjectId | MongoDB-generated | Internal primary identifier. |
+| `ticketId` | String | Required | Cryptographically random UUID v4; unique index; used by APIs and QR payloads. |
+| `booking`, `event`, `user` | ObjectId refs | Required | Indexed references to the owning booking, event, and customer. |
+| `ticketNumber` | Number | Required | Positive integer; unique together with `booking`. |
+| `ticketCode` | String | Required | Random uppercase code; globally unique index for manual admin check-in. |
+| `status` | String | Defaults to `VALID` | Enum: `VALID`, `CHECKED_IN`, `CANCELLED`; indexed. |
+| `qrTokenHashes` | String array | Defaults to `[]` | Contains only SHA-256 hashes of recently issued random QR tokens; excluded from normal queries and API responses. Cleared on check-in/cancellation. |
+| `checkedInAt`, `cancelledAt` | Date | Optional | Set when the corresponding ticket state transition commits. |
+| `createdAt`, `updatedAt` | Date | Mongoose timestamps | Maintained by Mongoose. |
+
 ## Relationships and indexes
 
 - One user can own many bookings; each booking refers to one user and one event.
 - An event can be referenced by many bookings. Event archival keeps its bookings readable.
 - Mongoose `ref` supports population; these references are not MongoDB foreign keys and do not enforce cascading deletes.
-- Explicit indexes: `User.email` unique; `Event.eventCode` unique plus `venue`, `category`, `eventDate`, `price`, and `isArchived`; `Booking.user`, `event`, `bookingDate`, and `status`. MongoDB also maintains the built-in `_id` index.
+- Explicit indexes: `User.email` unique; `Event.eventCode` unique plus `venue`, `category`, `eventDate`, `price`, and `isArchived`; `Booking.user`, `event`, `bookingDate`, and `status`; `Ticket.ticketId` and `Ticket.ticketCode` unique; `Ticket.booking + ticketNumber` unique; and ticket owner/event/status lookup indexes. MongoDB also maintains the built-in `_id` index.
 - Index definitions are declared through schema fields and are initialized by Mongoose in test setup; deployments must ensure indexes are built.
 
 ## Money representation
@@ -63,4 +77,4 @@ All persisted event prices, booking snapshots, and booking totals are integer pa
 
 ## Transaction requirements
 
-Booking creation atomically decrements available seats and inserts a booking. Cancellation atomically increments available seats and changes the booking status while checking capacity and event time. The operations use MongoDB sessions and transactions, so the MongoDB deployment must be a replica set or sharded cluster. The backend integration tests provision an isolated one-member in-memory replica set; they do not target the configured application database.
+Booking creation atomically decrements available seats and inserts a booking. Payment capture atomically confirms the payment/booking and inserts one ticket per purchased ticket. Cancellation atomically increments available seats, changes the booking status, and cancels all still-valid tickets; checked-in bookings cannot be cancelled. These operations use MongoDB sessions and transactions, so the MongoDB deployment must be a replica set or sharded cluster. The backend integration tests provision an isolated one-member in-memory replica set; they do not target the configured application database.

@@ -1,4 +1,4 @@
-import { CalendarPlus, Gauge, Menu, TicketPlus, CalendarCog, MessageSquareText, UsersRound, ReceiptText, X } from "lucide-react";
+import { CalendarPlus, Gauge, Menu, TicketPlus, CalendarCog, MessageSquareText, UsersRound, ReceiptText, TicketCheck, X } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 
 const links = [
@@ -7,6 +7,7 @@ const links = [
   { label: "Add New Event", to: "/admin/events/new", icon: CalendarPlus, exact: true },
   { label: "Seat Management", to: "/admin/seats", icon: TicketPlus, exact: true },
   { label: "Bookings", to: "/admin/bookings", icon: ReceiptText, exact: true },
+  { label: "Tickets", to: "/admin/tickets", icon: TicketCheck, exact: true },
   { label: "Users", to: "/admin/users", icon: UsersRound, exact: true },
   { label: "Contact Messages", to: "/admin/contact-messages", icon: MessageSquareText, exact: true },
 ];

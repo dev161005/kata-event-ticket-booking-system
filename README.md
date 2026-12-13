@@ -16,6 +16,7 @@ EventBook is a full-stack event ticket booking application for discovering event
 - MongoDB-backed event management and event search.
 - Atomic ticket reservation and transactional cancellation with seat restoration.
 - Razorpay Standard Checkout in TEST MODE with server-verified capture and reservation expiry.
+- Individual post-payment tickets with unique codes, QR credentials, customer PDFs, and admin check-in.
 - Responsive React pages for public discovery, accounts, bookings, and admin event management.
 - Backend integration and isolated in-memory replica-set tests.
 
@@ -176,6 +177,7 @@ The `/admin` dashboard shows database-aggregated active-event, confirmed/pending
 Administrators can open:
 
 - `/admin/bookings` for paginated booking records.
+- `/admin/tickets` to search tickets, scan QR codes, and check guests in.
 - `/admin/users` for customer search, date filters, pagination, and a details drawer.
 - `/admin/contact-messages` for support-message operations.
 
@@ -190,6 +192,16 @@ The server stores notification jobs in MongoDB with unique idempotency keys. It 
 For Gmail delivery from `devchaniyara05@gmail.com`, keep `EMAIL_HOST=smtp.gmail.com`, `EMAIL_PORT=587`, `EMAIL_SECURE=false`, `EMAIL_USER=devchaniyara05@gmail.com`, and set `EMAIL_PASSWORD` to that account's Gmail app password (not the normal sign-in password). Set `EMAIL_ENABLED=true` in `server/.env` after configuring the account.
 
 Cancellation notifications are queued only after the transaction successfully changes a booking to `cancelled`. Reminders use database-backed confirmed-booking state and persistent `reminder24SentAt` / `reminder2SentAt` timestamps, so cancellation and server restarts prevent duplicate delivery. Event date display uses the event's IANA `timezone` field, which defaults to `UTC`.
+
+## Individual digital tickets
+
+Captured Razorpay payments create one persisted ticket for each booking quantity
+in the same MongoDB transaction that confirms the booking. Customers can view
+individual ticket cards at `/my-tickets/:bookingId` and download each PDF.
+Each QR credential contains an opaque ticket identifier and a random token;
+MongoDB stores only token hashes. Admin check-in is available at
+`/admin/tickets`. See the [digital tickets guide](docs/digital-tickets.md)
+for API routes, indexes, authorization, and deployment verification.
 
 ## Phase 17 booking and event limits
 

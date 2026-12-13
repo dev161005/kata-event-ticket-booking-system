@@ -740,6 +740,24 @@ describe("API-backed administration", () => {
     expect(navigation.getByRole("link", { name: "Add New Event" })).toHaveClass("bg-violet-600");
   });
 
+  it("shows page numbers and navigates event pages in admin event management", async () => {
+    renderAt("/login");
+    signInAs(admin.email);
+    await screen.findByRole("heading", { name: /admin dashboard/i });
+
+    window.history.pushState({}, "", "/admin/events");
+    fireEvent.popState(window);
+
+    expect(await screen.findByRole("heading", { name: /manage events/i })).toBeInTheDocument();
+    expect(await screen.findByText("Page 1 of 2")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(await screen.findByText("Community Gathering 18")).toBeInTheDocument();
+    expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+  });
+
   it("opens and closes the mobile admin navigation from the active hamburger button", async () => {
     renderAt("/login");
     signInAs(admin.email);

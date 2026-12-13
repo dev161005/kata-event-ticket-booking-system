@@ -7,7 +7,7 @@ flowchart LR
     User["Browser/user"] --> React["React app<br/>Vite, Router, page/layout/components"]
     React --> ClientServices["Client API services<br/>Axios"]
     ClientServices -->|HTTP JSON + Bearer JWT| Express["Express app"]
-    Express --> Routes["Auth / event / booking routes"]
+    Express --> Routes["Auth / event / booking / payment / ticket routes"]
     Routes --> Middleware["Authentication / admin authorization"]
     Middleware --> Validators["Input validators"]
     Validators --> Controllers["Controllers"]
@@ -17,7 +17,7 @@ flowchart LR
     Browser -->|Admin HTTPS image URL in event JSON| Express
 ```
 
-The React client is JavaScript and uses route-level pages, shared components/layouts, auth context, and API services under `client/src`. `VITE_API_BASE_URL` configures the Axios base URL, including the `/api` prefix. The Express application mounts `/api/auth`, `/api/events`, and `/api/bookings`, then applies not-found and centralized error handlers. Controllers validate requests and delegate business operations to services. Mongoose owns persistence and schema-level validation/indexes.
+The React client is JavaScript and uses route-level pages, shared components/layouts, auth context, and API services under `client/src`. `VITE_API_BASE_URL` configures the Axios base URL, including the `/api` prefix. The Express application mounts `/api/auth`, `/api/events`, `/api/bookings`, `/api/payments`, `/api/tickets`, and `/api/admin`, then applies not-found and centralized error handlers. Controllers validate requests and delegate business operations to services. Mongoose owns persistence and schema-level validation/indexes.
 
 ## Event image storage
 
@@ -96,6 +96,39 @@ sequenceDiagram
 
 The seat increment and booking status transition share one transaction. A repeated or concurrent cancellation cannot restore seats a second time. Historical booking data is retained.
 
+## Individual digital ticket issuance and check-in
+
+```mermaid
+sequenceDiagram
+    participant Customer
+    participant API as Express API
+    participant Razorpay
+    participant Mongo as MongoDB replica set
+    participant Admin
+    Customer->>API: Verify checkout with Razorpay identifiers/signature
+    API->>Razorpay: Fetch payment and verify captured status
+    API->>Mongo: Transaction: set payment SUCCESS, booking confirmed, insert N individual tickets
+    Mongo-->>API: Commit payment, booking, and ticket records
+    API->>API: Queue idempotent confirmation link
+    Customer->>API: GET owned booking tickets (JWT)
+    API->>Mongo: Confirm owner/payment; issue fresh QR tokens and persist hashes only
+    API-->>Customer: N ticket cards with individual QR images
+    Admin->>API: POST ticket ID + QR token (admin JWT)
+    API->>Mongo: Check payment/booking and atomically change VALID to CHECKED_IN
+    API-->>Admin: Ticket status and event/customer display fields
+```
+
+The `Ticket` model stores separate random UUIDs, ticket codes, booking/event/
+user references, and a sequence number. Unique indexes enforce ticket IDs,
+codes, and per-booking sequence numbers. Each QR contains only a ticket UUID
+and random 256-bit token in a URL fragment; MongoDB stores hashes (never raw
+tokens). Hashes for the most recent ten issued QR/PDF copies are retained so
+the on-screen QR remains valid after a PDF is downloaded. Successful check-in
+or booking cancellation invalidates them. Customer ticket/PDF endpoints scope
+queries to the authenticated owner; confirmation-email links lead to the
+login-protected customer route. Admin check-in uses an atomic status update,
+and concurrent scans cannot check in the same ticket twice.
+
 ## Database and transaction requirements
 
 The `User`, `Event`, and `Booking` schemas use MongoDB ObjectId references. Mongoose references support population but do not provide relational foreign-key enforcement. Event/booking writes requiring consistency use MongoDB sessions and transactions; the deployment must use a replica set or sharded cluster. A standalone `mongod` can serve basic reads/writes but cannot provide the booking transaction behavior.
@@ -112,5 +145,6 @@ See [database.md](database.md) for field definitions and indexes.
 - CORS allows configured `CLIENT_URL` origins plus the EventBook production
   frontend and local Vite origin; it does not authorize users.
 - Authentication rate limiting is implemented with process-local fixed windows and should use a shared store across replicas.
+- Ticket check-in has a process-local fixed-window rate limit; use a shared store for consistent enforcement across serverless instances.
 - The client uses JavaScript-readable `sessionStorage`; an XSS issue can expose a token.
 - The health endpoint confirms the HTTP API responds but does not check database availability.

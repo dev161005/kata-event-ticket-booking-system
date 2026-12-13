@@ -18,6 +18,9 @@ export default function BookingCard({ booking, onCancel }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Link aria-label={`View details for ${booking.eventName || "booking"}`} className="inline-flex min-h-10 items-center rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50" to={`/bookings/${booking.id}`}>View details</Link>
+          {["confirmed", "cancelled"].includes(booking.status) && (
+            <Link aria-label={`View tickets for ${booking.eventName || "booking"}`} className="inline-flex min-h-10 items-center rounded-xl border border-violet-200 px-4 text-sm font-semibold text-violet-700 hover:bg-violet-50" to={`/my-tickets/${booking.id}`}>View tickets</Link>
+          )}
           {booking.status === "confirmed" && booking.eventDate && new Date(booking.eventDate) > new Date() && (
             <button className="inline-flex min-h-10 items-center rounded-xl border border-rose-200 px-4 text-sm font-semibold text-rose-700 hover:bg-rose-50" onClick={() => onCancel(booking.id)} type="button">Cancel booking</button>
           )}

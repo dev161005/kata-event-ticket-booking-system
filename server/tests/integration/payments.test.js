@@ -38,6 +38,7 @@ import { connectToDatabase } from "../../src/config/database.js";
 import Booking from "../../src/models/booking.model.js";
 import Event from "../../src/models/event.model.js";
 import Payment from "../../src/models/payment.model.js";
+import Ticket from "../../src/models/ticket.model.js";
 import User from "../../src/models/user.model.js";
 import EmailLog from "../../src/models/email-log.model.js";
 import { generateAuthToken } from "../../src/utils/auth-token.js";
@@ -139,6 +140,7 @@ beforeAll(async () => {
     Event.init(),
     Booking.init(),
     Payment.init(),
+    Ticket.init(),
     EmailLog.init(),
   ]);
 });
@@ -353,12 +355,44 @@ describe("Razorpay verification", () => {
     expect(second.status).toBe(200);
     expect(await Payment.findById(paymentId).then((item) => item.status)).toBe("SUCCESS");
     expect(await Booking.findById(checkoutResponse.body.booking.bookingId).then((item) => item.status)).toBe("confirmed");
+    expect(await Ticket.countDocuments({ booking: checkoutResponse.body.booking.bookingId })).toBe(2);
     const confirmationEmails = await EmailLog.find({
       idempotencyKey: `booking-confirmed-${checkoutResponse.body.booking.bookingId}`,
     });
     expect(confirmationEmails).toHaveLength(1);
     expect(confirmationEmails[0].recipient).toBe(user.email);
     expect(confirmationEmails[0].subject).toBe("Your EventBook Booking Is Confirmed!");
+  });
+
+  it("creates exactly one independent ticket for every ticket in a ten-ticket payment", async () => {
+    const { token } = await createUser();
+    const event = await insertEvent({ totalSeats: 10, availableSeats: 10 });
+    const checkoutResponse = await checkout(token, event.id, 10);
+    const paymentId = checkoutResponse.body.payment.paymentId;
+    const orderId = checkoutResponse.body.razorpay.orderId;
+    const providerPaymentId = "pay_captured_ten";
+
+    const response = await request(app)
+      .post(`/api/payments/${paymentId}/verify`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        razorpay_order_id: orderId,
+        razorpay_payment_id: providerPaymentId,
+        razorpay_signature: signature(orderId, providerPaymentId),
+      });
+
+    const tickets = await Ticket.find({ booking: checkoutResponse.body.booking.bookingId })
+      .select("+qrTokenHashes")
+      .sort({ ticketNumber: 1 });
+    expect(response.status).toBe(200);
+    expect(tickets).toHaveLength(10);
+    expect(tickets.map((ticket) => ticket.ticketNumber)).toEqual(
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    );
+    expect(new Set(tickets.map((ticket) => ticket.id)).size).toBe(10);
+    expect(new Set(tickets.map((ticket) => ticket.ticketCode)).size).toBe(10);
+    expect(tickets.every((ticket) => ticket.status === "VALID")).toBe(true);
+    expect(tickets.every((ticket) => ticket.qrTokenHashes.length === 0)).toBe(true);
   });
 
   it("rejects an invalid signature", async () => {

@@ -155,9 +155,10 @@ export default function ManageEventsPage() {
         </div>
       )}
       {!loading && pagination.totalPages > 1 && (
-        <nav aria-label="Manage event pages" className="mt-6 flex justify-center gap-3">
-          <button className="rounded-xl border px-4 py-2 text-sm" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Previous</button>
-          <button className="rounded-xl border px-4 py-2 text-sm" disabled={page >= pagination.totalPages} onClick={() => setPage((value) => value + 1)}>Next</button>
+        <nav aria-label="Manage event pages" className="mt-6 flex items-center justify-center gap-3">
+          <button className="min-h-10 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} type="button">Previous</button>
+          <span aria-live="polite" className="text-sm text-slate-600">Page {page} of {pagination.totalPages}</span>
+          <button className="min-h-10 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50" disabled={page >= pagination.totalPages} onClick={() => setPage((value) => value + 1)} type="button">Next</button>
         </nav>
       )}
       {selected && (

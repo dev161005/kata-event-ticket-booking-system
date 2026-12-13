@@ -86,8 +86,8 @@ describe("email notification queue", () => {
     });
     expect(confirmation.recipient).toBe("booking-guest@example.test");
     expect(confirmation.subject).toBe("Your EventBook Booking Is Confirmed!");
-    expect(confirmation.html).toContain("EVT-");
-    expect(confirmation.html).toContain("Digital ticket reference");
+    expect(confirmation.html).toContain(`/my-tickets/${booking.id}`);
+    expect(confirmation.html).toContain("View my tickets");
   });
 
   it("creates one email log for a repeated idempotency key", async () => {

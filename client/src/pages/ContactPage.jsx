@@ -25,9 +25,9 @@ const subjects = [
 
 const faqs = [
   ["How can I book an event?", "Open Events, choose an event, enter the ticket quantity, continue to checkout, and complete the supported Razorpay Test Mode payment."],
-  ["How do I receive my digital ticket?", "After booking confirmation, open My Bookings or the booking details page to view the digital ticket link and booking reference."],
+  ["How do I receive my digital ticket?", "After payment confirmation, open My Bookings and choose View tickets to see each individual ticket, its QR code, and its PDF download."],
   ["What should I do if payment succeeds but booking is not confirmed?", "Wait briefly for the payment verification to refresh, then open My Bookings. If the status remains pending, submit a Payment Issue using the Razorpay booking reference."],
-  ["How can I validate my ticket?", "QR ticket validation is not currently available in this application. Use the booking reference and booking details in My Bookings, and contact support if they do not match."],
+  ["How can I validate my ticket?", "An event administrator can scan the individual ticket QR code or enter its ticket code in Admin Ticket Management. Each ticket can be checked in only once."],
   ["How can I contact support about a booking?", "Use this form and include the optional booking reference so the support team can locate your request."],
 ];
 

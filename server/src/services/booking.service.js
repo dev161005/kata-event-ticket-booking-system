@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Booking from "../models/booking.model.js";
 import Event from "../models/event.model.js";
 import Payment from "../models/payment.model.js";
+import Ticket from "../models/ticket.model.js";
 import { notifyBookingCancelled } from "./email-notification.service.js";
 import { getUserTicketAllowance, MAX_TICKET_LIMIT } from "./ticket-limit.service.js";
 
@@ -155,6 +156,10 @@ export async function cancelUserBooking(bookingId, userId) {
         cancellationResult = { alreadyCancelled: true };
         return;
       }
+      if (await Ticket.exists({ booking: booking._id, status: "CHECKED_IN" }).session(session)) {
+        cancellationResult = { checkedInTickets: true };
+        return;
+      }
 
       const event = await Event.findById(booking.event).session(session);
       if (!event) {
@@ -200,6 +205,14 @@ export async function cancelUserBooking(bookingId, userId) {
       if (!cancelledBooking) {
         throw new BookingCancellationConflictError();
       }
+      await Ticket.updateMany(
+        { booking: booking._id, status: "VALID" },
+        {
+          $set: { status: "CANCELLED", cancelledAt: cancellationDate },
+          $unset: { qrTokenHashes: 1 },
+        },
+        { session }
+      );
 
       cancellationResult = {
         booking: cancelledBooking,

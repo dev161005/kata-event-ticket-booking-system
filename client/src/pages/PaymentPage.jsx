@@ -122,9 +122,9 @@ export default function PaymentPage() {
             )}
             <Link
               className="mt-7 inline-flex min-h-12 items-center rounded-xl bg-brand-700 px-5 font-bold text-white"
-              to={`/bookings/${booking?.bookingId || booking?.id}`}
+              to={`/my-tickets/${booking?.bookingId || booking?.id}`}
             >
-              View confirmed booking
+              View individual tickets
             </Link>
           </>
         ) : authorized ? (

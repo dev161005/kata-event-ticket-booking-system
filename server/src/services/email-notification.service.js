@@ -72,15 +72,13 @@ export async function notifyBookingConfirmed({ bookingId, paymentId }) {
   if (!context) return;
   const { booking, user, event } = context;
   const key = `booking-confirmed-${bookingId}`;
-  const ticketUrl = clientLink(`/bookings/${bookingId}`);
-  const ticketReference = `EVT-${bookingId.toString().toUpperCase()}`;
+  const ticketUrl = clientLink(`/my-tickets/${bookingId}`);
   const details = [
     { label: "Customer", value: user.name },
     { label: "Event", value: event.name },
     { label: "Date and time", value: formatEventDate(event.eventDate, event.timezone) },
     { label: "Venue", value: event.venue },
     { label: "Booking reference", value: bookingId.toString() },
-    { label: "Digital ticket reference", value: ticketReference },
     { label: "Tickets", value: String(booking.tickets) },
     { label: "Total amount", value: paise(booking.totalPrice) },
     { label: "Payment status", value: "SUCCESS" },
@@ -89,7 +87,7 @@ export async function notifyBookingConfirmed({ bookingId, paymentId }) {
     heading: "Your booking is confirmed",
     intro: `Hi ${user.name}, your ticket reservation is confirmed.`,
     details,
-    actionLabel: "View digital ticket",
+    actionLabel: "View my tickets",
     actionUrl: ticketUrl,
   });
   await enqueueSafely({

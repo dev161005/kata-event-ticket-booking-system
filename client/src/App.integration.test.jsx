@@ -33,12 +33,19 @@ const services = vi.hoisted(() => ({
     getPayment: vi.fn(),
     verifyPayment: vi.fn(),
   },
+  tickets: {
+    checkInTicket: vi.fn(),
+    downloadTicketPdf: vi.fn(),
+    listAdminTickets: vi.fn(),
+    listBookingTickets: vi.fn(),
+  },
 }));
 
 vi.mock("./services/authService.js", () => services.auth);
 vi.mock("./services/eventService.js", () => services.events);
 vi.mock("./services/bookingService.js", () => services.bookings);
 vi.mock("./services/paymentService.js", () => services.payments);
+vi.mock("./services/ticketService.js", () => services.tickets);
 
 import App from "./App.jsx";
 
@@ -119,6 +126,29 @@ beforeEach(() => {
     bookings: [confirmedBooking],
     pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
   });
+  services.tickets.listBookingTickets.mockResolvedValue({
+    booking: { id: confirmedBooking.id, status: "confirmed", ticketCount: 2 },
+    tickets: [1, 2].map((ticketNumber) => ({
+      ticketId: `123e4567-e89b-42d3-a456-42661417400${ticketNumber}`,
+      ticketNumber,
+      ticketCode: `EB-UNIQUE${ticketNumber}`,
+      status: "VALID",
+      event: {
+        id: event.id,
+        name: event.name,
+        eventDate: event.eventDate,
+        venue: event.venue,
+        imageUrl: event.imageUrl,
+      },
+      booking: { id: confirmedBooking.id, ticketCount: 2 },
+      customerName: user.name,
+      qrCodeDataUrl: `data:image/png;base64,QR${ticketNumber}`,
+    })),
+  });
+  services.tickets.listAdminTickets.mockResolvedValue({
+    tickets: [],
+    pagination: { page: 1, limit: 50, total: 0, totalPages: 0 },
+  });
   services.bookings.getBooking.mockResolvedValue(confirmedBooking);
   services.bookings.cancelBooking.mockResolvedValue({
     ...confirmedBooking,
@@ -143,6 +173,56 @@ beforeEach(() => {
 });
 
 describe("API-integrated frontend", () => {
+  it("shows each individual ticket, code, and QR for a paid booking", async () => {
+    renderAt(`/my-tickets/${confirmedBooking.id}`, "user-jwt");
+
+    expect(await screen.findByRole("heading", { name: /my tickets/i })).toBeInTheDocument();
+    expect(screen.getByText("EB-UNIQUE1")).toBeInTheDocument();
+    expect(screen.getByText("EB-UNIQUE2")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /qr code for ticket EB-UNIQUE1/i }))
+      .toHaveAttribute("src", "data:image/png;base64,QR1");
+    expect(screen.getAllByRole("button", { name: /download ticket pdf/i })).toHaveLength(2);
+    expect(services.tickets.listBookingTickets).toHaveBeenCalledWith(
+      confirmedBooking.id,
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    );
+  });
+
+  it("opens a selected ticket separately from the booking ticket list", async () => {
+    renderAt(
+      `/my-tickets/${confirmedBooking.id}/123e4567-e89b-42d3-a456-426614174001`,
+      "user-jwt"
+    );
+
+    expect(await screen.findByRole("heading", { name: /ticket details/i })).toBeInTheDocument();
+    expect(screen.getByText("EB-UNIQUE1")).toBeInTheDocument();
+    expect(screen.queryByText("EB-UNIQUE2")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /back to all tickets/i }))
+      .toHaveAttribute("href", `/my-tickets/${confirmedBooking.id}`);
+  });
+
+  it("renders admin ticket management behind the admin route", async () => {
+    services.tickets.listAdminTickets.mockResolvedValue({
+      tickets: [{
+        ticketId: "123e4567-e89b-42d3-a456-426614174001",
+        ticketCode: "EB-ADMIN-123",
+        ticketNumber: 1,
+        status: "VALID",
+        event: { name: event.name, eventDate: event.eventDate, venue: event.venue },
+        customerName: user.name,
+        bookingId: confirmedBooking.id,
+      }],
+      pagination: { page: 1, limit: 50, total: 1, totalPages: 1 },
+    });
+
+    renderAt("/admin/tickets", "admin-jwt", admin);
+
+    expect(await screen.findByRole("heading", { name: /ticket management/i })).toBeInTheDocument();
+    expect(await screen.findByText("EB-ADMIN-123")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /scan qr code/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /validate and check in/i })).toBeInTheDocument();
+  });
+
   it("authenticates with the backend, stores its token in the tab, and loads bookings", async () => {
     renderAt("/login");
     fireEvent.change(screen.getByLabelText(/^email$/i), {
